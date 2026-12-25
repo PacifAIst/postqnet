@@ -1,0 +1,386 @@
+// Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+// Licensed under the Business Source License 1.1 (BSL-1.1).
+// See LICENSE file in the repository root for full terms.
+
+/*
+ * The PQN/1 key exchange of docs/PROTOCOL.md, section 6, in Tamarin.
+ *
+ * It is the pqIK pattern of "Post Quantum Noise" (Angel et al., CCS 2022)
+ * with three X-Wing encapsulations, the outer TLS exporter of both ends
+ * sealed into it, and key confirmation by the first tunnel packet.
+ *
+ *   PQ-INIT   ct1 to the site's key, ephemeral key, sealed: client key, exporter
+ *   PQ-RESP   ct2 to the ephemeral key, sealed: ct3 to the client key,
+ *             sealed: status and the site's exporter
+ *   confirm   the first tunnel packet, under the new pre-shared key
+ *
+ * X-Wing is modelled as two KEMs, each as public-key encryption of a fresh
+ * key: M for ML-KEM-768 and X for X25519, combined by a hash of both keys.
+ * The real protocol binds the transcript (headers, keys, ciphertexts) as
+ * associated data of every seal. The model mixes the public parts of PQ-INIT
+ * into the first chaining key instead, and those of PQ-RESP enter through
+ * the shared keys of its encapsulations; either way, a change on the way
+ * leaves the two ends with different keys. Seals are symmetric encryption
+ * under the keys of each stage.
+ *
+ * The adversary controls the network, can reveal long-term keys, and can
+ * break either half of X-Wing: Break_X gives it every X25519 secret key
+ * there ever is (a quantum computer, now or later), Break_M every ML-KEM
+ * secret key (a flaw in ML-KEM). Ephemeral keys are erased after use, so
+ * only a break reveals them.
+ *
+ * Not modelled: the chaining of epochs (each exchange here is epoch 0, with
+ * the all-zero previous root), retries, the tunnel engine itself, padding,
+ * the second suite, and anything below the outer exporter.
+ *
+ *   tamarin-prover --prove formal/pqn1.spthy
+ *
+ * proves all lemmas in about eight minutes on one core (Tamarin 1.10, Maude 3.5).
+ */
+
+theory PQN1
+begin
+
+builtins: hashing, symmetric-encryption
+
+functions: pkM/1, encM/2, decM/2, pkX/1, encX/2, decX/2
+equations: decM(encM(m, pkM(k)), k) = m,
+           decX(encX(m, pkX(k)), k) = m
+
+/* The shared key of one X-Wing encapsulation. The X25519 ciphertext and
+   public key that X-Wing also hashes are left out: with perfect KEMs they
+   change nothing in this model. */
+macros: XW(km, kx) = h(<'X-Wing', km, kx>)
+
+restriction Unequal:
+  "All a b #i. Unequal(a, b) @ #i ==> not (a = b)"
+
+restriction OneSiteKey:
+  "All S #i #j. SiteKeyOnce(S) @ #i & SiteKeyOnce(S) @ #j ==> #i = #j"
+
+restriction OneClientKey:
+  "All C #i #j. ClientKeyOnce(C) @ #i & ClientKeyOnce(C) @ #j ==> #i = #j"
+
+/* The order in which the prover looks at open questions: first where a sealed
+   answer comes from, then the keys that seal it, down to the fresh secrets. */
+tactic: seals
+presort: s
+prio:
+  regex ".*ClientWaits\(.*"
+prio:
+  regex ".*KU\( senc\(<'(ok|intercepted)'.*"
+prio:
+  regex ".*KU\( ~k[123].*"
+prio:
+  regex ".*KU\( h\(.*"
+prio:
+  regex ".*(SiteOuter|ClientOuter)\(.*"
+deprio:
+  regex ".*KU\( enc[MX]\(.*"
+
+/* --- keys -------------------------------------------------------------- */
+
+rule Site_Key:
+    [ Fr(~m), Fr(~x) ]
+  --[ SiteKeyOnce($S), SiteKey($S, <pkM(~m), pkX(~x)>), SiteSecrets($S, ~m, ~x) ]->
+    [ !SiteLtk($S, ~m, ~x), !SitePk($S, <pkM(~m), pkX(~x)>),
+      !SecretM(~m), !SecretX(~x), Out(<pkM(~m), pkX(~x)>) ]
+
+/* A client's key for one site: new for every grant, or lasting for a
+   private site that has it on its list. */
+rule Client_Key:
+    [ Fr(~m), Fr(~x) ]
+  --[ ClientKeyOnce($C), ClientKey($C, <pkM(~m), pkX(~x)>), ClientSecrets($C, ~m, ~x) ]->
+    [ !ClientLtk($C, ~m, ~x), !SecretM(~m), !SecretX(~x),
+      Out(<pkM(~m), pkX(~x)>) ]
+
+rule Reveal_Site:
+    [ !SiteLtk(S, m, x) ] --[ RevealSite(S) ]-> [ Out(<m, x>) ]
+
+rule Reveal_Client:
+    [ !ClientLtk(C, m, x) ] --[ RevealClient(C) ]-> [ Out(<m, x>) ]
+
+rule Break_X:
+    [ !SecretX(x) ] --[ BrokenX() ]-> [ Out(x) ]
+
+rule Break_M:
+    [ !SecretM(m) ] --[ BrokenM() ]-> [ Out(m) ]
+
+/* --- the outer connection, reduced to its exporter ----------------------- */
+
+/* Both ends of one TLS session know its exporter. Either the client's
+   connection reaches the site, or something in between ends it and opens a
+   connection of its own to the site. */
+rule Outer_Direct:
+    [ Fr(~e) ] --[ OuterDirect($C, $S, ~e) ]-> [ ClientOuter($C, $S, ~e), SiteOuter($S, ~e) ]
+
+rule Outer_Client_To_Interceptor:
+    [ Fr(~e) ] --[ OuterIntercepted($C, $S, ~e) ]-> [ ClientOuter($C, $S, ~e), Out(~e) ]
+
+rule Outer_Interceptor_To_Site:
+    [ Fr(~e) ] --[ InterceptorToSite($S, ~e) ]-> [ SiteOuter($S, ~e), Out(~e) ]
+
+/* --- PQ-INIT --------------------------------------------------------------- */
+
+/* The transcript enters the chaining key: the header, the site's key, ct1
+   and the ephemeral key. What the real protocol binds by associated data,
+   the model binds into the keys, so a change makes the keys differ. */
+rule Client_Init:
+    let PS  = <PM, PX>
+        hd  = <'init', ~sid, $S>
+        ct1 = <encM(~k1m, PM), encX(~k1x, PX)>
+        epk = <pkM(~em), pkX(~ex)>
+        ck1 = h(<'D2', hd, PS, ct1, epk, XW(~k1m, ~k1x)>)
+        k1  = h(<'key', ck1>)
+        PC  = <pkM(cm), pkX(cx)>
+        c1  = senc(<PC, e>, k1)
+    in
+    [ ClientOuter($C, $S, e), !SitePk($S, PS), !ClientLtk($C, cm, cx),
+      Fr(~sid), Fr(~k1m), Fr(~k1x), Fr(~em), Fr(~ex) ]
+  --[ ClientStarts($C, $S, ~sid, e), Ephemeral(~em, ~ex), InitKeys($S, ~k1m, ~k1x) ]->
+    [ Out(<hd, ct1, epk, c1>), !SecretM(~em), !SecretX(~ex),
+      ClientWaits($C, $S, ~sid, e, cm, cx, ~em, ~ex, ck1) ]
+
+/* --- PQ-RESP --------------------------------------------------------------- */
+
+/* The exporters match: the site answers with status 0 and keeps the keys as
+   a candidate until the client confirms them. */
+rule Site_Answer:
+    let hd  = <'init', sid, $S>
+        PS  = <pkM(~m), pkX(~x)>
+        ct1 = <encM(k1m, pkM(~m)), encX(k1x, pkX(~x))>
+        epk = <EM, EX>
+        ck1 = h(<'D2', hd, PS, ct1, epk, XW(k1m, k1x)>)
+        k1  = h(<'key', ck1>)
+        PC  = <CM, CX>
+        c1  = senc(<PC, e>, k1)
+        hr  = <'resp', sid, $S>
+        ct2 = <encM(~k2m, EM), encX(~k2x, EX)>
+        ck2 = h(<'D3', ck1, XW(~k2m, ~k2x)>)
+        k2  = h(<'key', ck2>)
+        ct3 = <encM(~k3m, CM), encX(~k3x, CX)>
+        c3  = senc(ct3, k2)
+        ck3 = h(<'D4', ck2, XW(~k3m, ~k3x)>)
+        ck4 = h(<'D5', ck3, 'root0'>)
+        k4  = h(<'key', ck4>)
+        c4  = senc(<'ok', e>, k4)
+        psk = h(<'D6', ck4>)
+    in
+    [ SiteOuter($S, e), !SiteLtk($S, ~m, ~x), In(<hd, ct1, epk, c1>),
+      Fr(~k2m), Fr(~k2x), Fr(~k3m), Fr(~k3x) ]
+  --[ SiteAnswers($S, PC, sid, e, psk), EphKeys(EM, EX, ~k2m, ~k2x), StaticKeys(PC, ~k3m, ~k3x) ]->
+    [ Out(<hr, ct2, c3, c4>), SiteCandidate($S, PC, sid, psk) ]
+
+/* The exporters differ, so the two ends do not share one TLS session: the
+   site says so in a sealed answer (E103) and keeps nothing. */
+rule Site_Refuse:
+    let hd  = <'init', sid, $S>
+        PS  = <pkM(~m), pkX(~x)>
+        ct1 = <encM(k1m, pkM(~m)), encX(k1x, pkX(~x))>
+        epk = <EM, EX>
+        ck1 = h(<'D2', hd, PS, ct1, epk, XW(k1m, k1x)>)
+        k1  = h(<'key', ck1>)
+        PC  = <CM, CX>
+        c1  = senc(<PC, ec>, k1)
+        hr  = <'resp', sid, $S>
+        ct2 = <encM(~k2m, EM), encX(~k2x, EX)>
+        ck2 = h(<'D3', ck1, XW(~k2m, ~k2x)>)
+        k2  = h(<'key', ck2>)
+        ct3 = <encM(~k3m, CM), encX(~k3x, CX)>
+        c3  = senc(ct3, k2)
+        ck3 = h(<'D4', ck2, XW(~k3m, ~k3x)>)
+        ck4 = h(<'D5', ck3, 'root0'>)
+        k4  = h(<'key', ck4>)
+        c4  = senc(<'intercepted', es>, k4)
+    in
+    [ SiteOuter($S, es), !SiteLtk($S, ~m, ~x), In(<hd, ct1, epk, c1>),
+      Fr(~k2m), Fr(~k2x), Fr(~k3m), Fr(~k3x) ]
+  --[ Unequal(ec, es), SiteRefuses($S, sid), SiteReports($S, sid, es),
+      EphKeys(EM, EX, ~k2m, ~k2x), StaticKeys(PC, ~k3m, ~k3x) ]->
+    [ Out(<hr, ct2, c3, c4>), SiteRefused($S, PC, sid, ck4) ]
+
+/* The intercepted client's answer (D13): what it had been told to connect to,
+   here its own exporter. The site reads it and tells its operator. */
+rule Site_Reads_Report:
+    [ SiteRefused(S, PC, sid, ck4), In(senc(<'dialed', d>, h(<'D13', ck4>))) ]
+  --[ SiteGetsReport(S, PC, sid, d) ]->
+    [ ]
+
+/* --- the client reads PQ-RESP ---------------------------------------------- */
+
+rule Client_Accept:
+    let hr  = <'resp', sid, $S>
+        ct2 = <encM(k2m, pkM(~em)), encX(k2x, pkX(~ex))>
+        ck2 = h(<'D3', ck1, XW(k2m, k2x)>)
+        k2  = h(<'key', ck2>)
+        ct3 = <encM(k3m, pkM(cm)), encX(k3x, pkX(cx))>
+        c3  = senc(ct3, k2)
+        ck3 = h(<'D4', ck2, XW(k3m, k3x)>)
+        ck4 = h(<'D5', ck3, 'root0'>)
+        k4  = h(<'key', ck4>)
+        c4  = senc(<'ok', e>, k4)
+        psk = h(<'D6', ck4>)
+    in
+    [ ClientWaits($C, $S, sid, e, cm, cx, ~em, ~ex, ck1), In(<hr, ct2, c3, c4>) ]
+  --[ ClientAccepts($C, $S, sid, e, psk) ]->
+    [ Out(senc('confirm', psk)) ]
+
+rule Client_Detect:
+    let hr  = <'resp', sid, $S>
+        ct2 = <encM(k2m, pkM(~em)), encX(k2x, pkX(~ex))>
+        ck2 = h(<'D3', ck1, XW(k2m, k2x)>)
+        k2  = h(<'key', ck2>)
+        ct3 = <encM(k3m, pkM(cm)), encX(k3x, pkX(cx))>
+        c3  = senc(ct3, k2)
+        ck3 = h(<'D4', ck2, XW(k3m, k3x)>)
+        ck4 = h(<'D5', ck3, 'root0'>)
+        k4  = h(<'key', ck4>)
+        c4  = senc(<'intercepted', es>, k4)
+    in
+    [ ClientWaits($C, $S, sid, e, cm, cx, ~em, ~ex, ck1), In(<hr, ct2, c3, c4>) ]
+  --[ ClientDetects($C, $S, sid), ClientGetsReport($C, $S, sid, es), ClientReports($C, $S, sid, e) ]->
+    [ Out(senc(<'dialed', e>, h(<'D13', ck4>))) ]
+
+/* The first valid packet under the new keys commits the site to them. */
+rule Site_Commit:
+    [ SiteCandidate(S, PC, sid, psk), In(senc('confirm', psk)) ]
+  --[ SiteCommits(S, PC, sid, psk) ]->
+    [ ]
+
+/* --- properties ------------------------------------------------------------ */
+
+/* Helpers: where secret keys can come from. Proved first, then used. */
+lemma site_key_sources [reuse]:
+  "All S m x #i.
+       SiteSecrets(S, m, x) @ #i
+   ==> (All #k. K(m) @ #k ==> (Ex #r. RevealSite(S) @ #r & #r < #k) | (Ex #b. BrokenM() @ #b & #b < #k))
+     & (All #k. K(x) @ #k ==> (Ex #r. RevealSite(S) @ #r & #r < #k) | (Ex #b. BrokenX() @ #b & #b < #k))"
+
+lemma client_key_sources [reuse]:
+  "All C m x #i.
+       ClientSecrets(C, m, x) @ #i
+   ==> (All #k. K(m) @ #k ==> (Ex #r. RevealClient(C) @ #r & #r < #k) | (Ex #b. BrokenM() @ #b & #b < #k))
+     & (All #k. K(x) @ #k ==> (Ex #r. RevealClient(C) @ #r & #r < #k) | (Ex #b. BrokenX() @ #b & #b < #k))"
+
+lemma ephemeral_sources [reuse]:
+  "All m x #i.
+       Ephemeral(m, x) @ #i
+   ==> (All #k. K(m) @ #k ==> Ex #b. BrokenM() @ #b & #b < #k)
+     & (All #k. K(x) @ #k ==> Ex #b. BrokenX() @ #b & #b < #k)"
+
+/* The keys that a client encapsulates to the site's key. */
+lemma init_key_sources [reuse]:
+  "All S km kx #i.
+       InitKeys(S, km, kx) @ #i
+   ==> (All #k. K(km) @ #k ==> (Ex #r. RevealSite(S) @ #r & #r < #k) | (Ex #b. BrokenM() @ #b & #b < #k))
+     & (All #k. K(kx) @ #k ==> (Ex #r. RevealSite(S) @ #r & #r < #k) | (Ex #b. BrokenX() @ #b & #b < #k))"
+
+/* The keys that a site encapsulates to a client's ephemeral key, and to a
+   client's static key. */
+lemma resp_eph_m_sources [reuse]:
+  "All em ex X km kx #i #j.
+       EphKeys(pkM(em), X, km, kx) @ #i & Ephemeral(em, ex) @ #j
+   ==> (All #k. K(km) @ #k ==> Ex #b. BrokenM() @ #b & #b < #k)"
+
+lemma resp_eph_x_sources [reuse]:
+  "All em ex M km kx #i #j.
+       EphKeys(M, pkX(ex), km, kx) @ #i & Ephemeral(em, ex) @ #j
+   ==> (All #k. K(kx) @ #k ==> Ex #b. BrokenX() @ #b & #b < #k)"
+
+lemma resp_static_m_sources [reuse]:
+  "All C cm cx X km kx #i #j.
+       StaticKeys(<pkM(cm), X>, km, kx) @ #i & ClientSecrets(C, cm, cx) @ #j
+   ==> (All #k. K(km) @ #k ==> (Ex #r. RevealClient(C) @ #r & #r < #k) | (Ex #b. BrokenM() @ #b & #b < #k))"
+
+lemma resp_static_x_sources [reuse]:
+  "All C cm cx M km kx #i #j.
+       StaticKeys(<M, pkX(cx)>, km, kx) @ #i & ClientSecrets(C, cm, cx) @ #j
+   ==> (All #k. K(kx) @ #k ==> (Ex #r. RevealClient(C) @ #r & #r < #k) | (Ex #b. BrokenX() @ #b & #b < #k))"
+
+lemma executable:
+  exists-trace
+  "Ex C S sid e psk PC #i #j #k.
+       ClientAccepts(C, S, sid, e, psk) @ #i & SiteCommits(S, PC, sid, psk) @ #j
+     & OuterDirect(C, S, e) @ #k
+     & not (Ex X #r. RevealSite(X) @ #r) & not (Ex X #r. RevealClient(X) @ #r)
+     & not (Ex #r. BrokenX() @ #r) & not (Ex #r. BrokenM() @ #r)"
+
+lemma interception_is_reported [heuristic={seals}]:
+  exists-trace
+  "Ex C S sid e es #i #j #k #l #m.
+       ClientDetects(C, S, sid) @ #i & SiteRefuses(S, sid) @ #j
+     & ClientStarts(C, S, sid, e) @ #l & OuterIntercepted(C, S, e) @ #k
+     & InterceptorToSite(S, es) @ #m & #k < #l & #l < #j & #m < #j & #j < #i
+     & not (Ex X #r. RevealSite(X) @ #r) & not (Ex X #r. RevealClient(X) @ #r)
+     & not (Ex #r. BrokenX() @ #r) & not (Ex #r. BrokenM() @ #r)"
+
+/* A client that accepts shares its session ID, exporter and key with the
+   real site, and its outer connection reached that site: something that ends
+   the connection on the way is noticed. */
+/* E103 in both directions. What the intercepted client learns about the
+   site's side (in the code: the site's certificate and the address its
+   outer connection came from) comes from the site, unless the site's key was
+   revealed or both halves of X-Wing were broken before. */
+lemma site_report_is_authentic [heuristic={seals}]:
+  "All C S sid x #i.
+       ClientGetsReport(C, S, sid, x) @ #i
+   ==> (Ex #j. SiteReports(S, sid, x) @ #j & #j < #i)
+     | (Ex #r. RevealSite(S) @ #r & #r < #i)
+     | ((Ex #b. BrokenM() @ #b & #b < #i) & (Ex #b. BrokenX() @ #b & #b < #i))"
+
+/* And what the site's operator learns about the client's side (what it had
+   been told to connect to) comes from that client: nobody in between can
+   write a report in its name. */
+lemma client_report_is_authentic [heuristic={seals}]:
+  "All S PC sid d C #i #c.
+       SiteGetsReport(S, PC, sid, d) @ #i & ClientKey(C, PC) @ #c
+   ==> (Ex #j. ClientReports(C, S, sid, d) @ #j & #j < #i)
+     | (Ex #r. RevealClient(C) @ #r & #r < #i)
+     | ((Ex #b. BrokenM() @ #b & #b < #i) & (Ex #b. BrokenX() @ #b & #b < #i))"
+
+/* Both reports can arrive: the client is told, and tells the site. */
+lemma interception_is_reported_both_ways [heuristic={seals}]:
+  exists-trace
+  "Ex C S PC sid e es #i #j #k #l #o.
+       ClientGetsReport(C, S, sid, es) @ #i & SiteReports(S, sid, es) @ #j
+     & SiteGetsReport(S, PC, sid, e) @ #k & ClientReports(C, S, sid, e) @ #l
+     & OuterIntercepted(C, S, e) @ #o
+     & not (Ex X #r. RevealSite(X) @ #r) & not (Ex X #r. RevealClient(X) @ #r)
+     & not (Ex #r. BrokenX() @ #r) & not (Ex #r. BrokenM() @ #r)"
+
+lemma client_authentication [reuse, heuristic={seals}]:
+  "All C S sid e psk #i.
+       ClientAccepts(C, S, sid, e, psk) @ #i
+   ==> (Ex PC #j #k. SiteAnswers(S, PC, sid, e, psk) @ #j & #j < #i
+                    & OuterDirect(C, S, e) @ #k)
+     | (Ex #r. RevealSite(S) @ #r & #r < #i)
+     | ((Ex #a. BrokenX() @ #a & #a < #i) & (Ex #b. BrokenM() @ #b & #b < #i))"
+
+/* The client's key stays secret if the site's key was safe until the
+   exchange ended and at least one half of X-Wing holds, whenever the other
+   breaks: recorded traffic stays safe (hybrid security and forward secrecy).
+   The client's own key may be known. */
+lemma client_secrecy:
+  "All C S sid e psk #i.
+       ClientAccepts(C, S, sid, e, psk) @ #i
+   ==> not (Ex #k. K(psk) @ #k)
+     | (Ex #r. RevealSite(S) @ #r & #r < #i)
+     | ((Ex #a. BrokenX() @ #a) & (Ex #b. BrokenM() @ #b))"
+
+/* A private site knows its clients' keys. When it commits to keys for one
+   of them, that client accepted the same keys, and nobody else knows them. */
+lemma site_authentication [reuse]:
+  "All S PC sid psk C #i #c.
+       SiteCommits(S, PC, sid, psk) @ #i & ClientKey(C, PC) @ #c
+   ==> (Ex e #j. ClientAccepts(C, S, sid, e, psk) @ #j & #j < #i)
+     | (Ex #r. RevealClient(C) @ #r & #r < #i)
+     | ((Ex #a. BrokenX() @ #a & #a < #i) & (Ex #b. BrokenM() @ #b & #b < #i))"
+
+lemma site_secrecy:
+  "All S PC sid psk C #i #c.
+       SiteCommits(S, PC, sid, psk) @ #i & ClientKey(C, PC) @ #c
+   ==> not (Ex #k. K(psk) @ #k)
+     | (Ex #r. RevealClient(C) @ #r & #r < #i)
+     | ((Ex #a. BrokenX() @ #a) & (Ex #b. BrokenM() @ #b))"
+
+end

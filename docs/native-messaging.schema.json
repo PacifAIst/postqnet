@@ -1,0 +1,441 @@
+{
+  "_license": "Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved. Licensed under the Business Source License 1.1 (BSL-1.1). See LICENSE file in the repository root for full terms.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:postqnet:native-messaging:1",
+  "title": "PostQNet native messaging, version 1",
+  "description": "Between the browser extension and pqn-host. Each message is UTF-8 JSON behind its length in four bytes, little-endian, and has 64 KiB at most. IDs go up with every request. No message carries a key. A unit test in crates/pqn-proto/src/ipc.rs compares this file with the code.",
+  "oneOf": [{"$ref": "#/$defs/request"}, {"$ref": "#/$defs/answer"}],
+  "$defs": {
+    "id": {"type": "integer", "minimum": 0, "maximum": 4294967295, "description": "The answer has the number of its request"},
+    "request": {
+      "description": "From the extension to pqn-host",
+      "oneOf": [
+        {"$ref": "#/$defs/hello"},
+        {"$ref": "#/$defs/resolve"},
+        {"$ref": "#/$defs/grant"},
+        {"$ref": "#/$defs/status"},
+        {"$ref": "#/$defs/revoke"},
+        {"$ref": "#/$defs/forget"},
+        {"$ref": "#/$defs/ping"}
+      ]
+    },
+    "answer": {
+      "description": "From pqn-host to the extension",
+      "oneOf": [
+        {"$ref": "#/$defs/reply_hello"},
+        {"$ref": "#/$defs/resolved"},
+        {"$ref": "#/$defs/granted"},
+        {"$ref": "#/$defs/reply_status"},
+        {"$ref": "#/$defs/done"},
+        {"$ref": "#/$defs/pong"},
+        {"$ref": "#/$defs/error"},
+        {"$ref": "#/$defs/event"}
+      ]
+    },
+    "hello": {
+      "description": "Always the first message. Starts the bridge with the keys of one browser profile.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "hello"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ext_version", "profile_id"],
+          "properties": {
+            "ext_version": {"type": "string"},
+            "profile_id": {
+              "type": "string",
+              "description": "32 random bytes from the extension's own storage, base64url without padding",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        }
+      },
+      "examples": [
+        {
+          "v": 1,
+          "id": 1,
+          "type": "hello",
+          "body": {"ext_version": "0.2.1", "profile_id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
+        }
+      ]
+    },
+    "resolve": {
+      "description": "Looks up a site for the consent page.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "resolve"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url"],
+          "properties": {"url": {"type": "string", "pattern": "^[pP][qQ][nN]://", "maxLength": 2000}}
+        }
+      },
+      "examples": [{"v": 1, "id": 2, "type": "resolve", "body": {"url": "pqn://postqnet.pages.dev/page?x=1#part"}}]
+    },
+    "grant": {
+      "description": "The user said yes. Only the identity that `resolve` returned is accepted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "grant"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["origin", "fingerprint", "suite", "tab_id", "ttl_s", "padding"],
+          "properties": {
+            "origin": {"type": "string", "description": "Host name, with the port unless it is 443", "maxLength": 206},
+            "fingerprint": {"type": "string", "description": "A site's identity, 52 base32 characters", "pattern": "^[a-z2-7]{52}$"},
+            "suite": {"enum": [1, 225], "description": "1: X-Wing. 225: the experimental X-Wing-1024"},
+            "tab_id": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+            "ttl_s": {"type": "integer", "minimum": 60, "maximum": 28800},
+            "padding": {"enum": ["off", "bucket", "full"]},
+            "first_contact": {"type": "boolean", "description": "True exactly when resolve said first contact and the user ticked that they trust the site without a fingerprint. Otherwise the grant is refused with E210."}
+          }
+        }
+      },
+      "examples": [
+        {
+          "v": 1,
+          "id": 3,
+          "type": "grant",
+          "body": {
+            "origin": "postqnet.pages.dev",
+            "fingerprint": "abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrsa",
+            "suite": 1,
+            "tab_id": 12,
+            "ttl_s": 900,
+            "padding": "off"
+          }
+        }
+      ]
+    },
+    "status": {
+      "description": "Asks for the numbers in the toolbar popup.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "status"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["grant_id"],
+          "properties": {"grant_id": {"type": "integer", "minimum": 0, "maximum": 4294967295}}
+        }
+      },
+      "examples": [{"v": 1, "id": 4, "type": "status", "body": {"grant_id": 1}}]
+    },
+    "revoke": {
+      "description": "Ends a grant and erases its keys.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "revoke"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["grant_id"],
+          "properties": {"grant_id": {"type": "integer", "minimum": 0, "maximum": 4294967295}}
+        }
+      },
+      "examples": [{"v": 1, "id": 5, "type": "revoke", "body": {"grant_id": 1}}]
+    },
+    "forget": {
+      "description": "Deletes a site's saved identity and, for a private site, the keys this profile used with it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "forget"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["origin"],
+          "properties": {"origin": {"type": "string", "description": "Host name, with the port unless it is 443", "maxLength": 206}}
+        }
+      },
+      "examples": [{"v": 1, "id": 6, "type": "forget", "body": {"origin": "postqnet.pages.dev"}}]
+    },
+    "ping": {
+      "description": "Comes back unchanged. For the benchmark.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "ping"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pad"],
+          "properties": {"pad": {"type": "string", "maxLength": 61440}}
+        }
+      },
+      "examples": [{"v": 1, "id": 7, "type": "ping", "body": {"pad": "xxxx"}}]
+    },
+    "reply_hello": {
+      "description": "The bridge is ready.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "hello"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["host_version", "port"],
+          "properties": {
+            "host_version": {"type": "string"},
+            "port": {"type": "integer", "minimum": 1, "maximum": 65535, "description": "This profile's port on 127.0.0.1 and ::1"}
+          }
+        }
+      },
+      "examples": [{"v": 1, "id": 1, "type": "hello", "body": {"host_version": "0.2.1", "port": 31337}}]
+    },
+    "resolved": {
+      "description": "What the consent page shows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "resolved"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["origin", "path", "fragment", "fingerprint", "suites", "trust"],
+          "properties": {
+            "origin": {"type": "string", "description": "Host name, with the port unless it is 443", "maxLength": 206},
+            "path": {"type": "string", "description": "Path and query"},
+            "fragment": {"type": ["string", "null"]},
+            "fingerprint": {"type": "string", "description": "A site's identity, 52 base32 characters", "pattern": "^[a-z2-7]{52}$"},
+            "suites": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "label", "experimental", "you"],
+                "properties": {
+                  "id": {"enum": [1, 225]},
+                  "label": {"type": "string"},
+                  "experimental": {"type": "boolean"},
+                  "you": {"type": ["string", "null"], "description": "Private sites only: under which fingerprint the site knows this browser profile"}
+                }
+              }
+            },
+            "trust": {"enum": ["pinned", "link", "first_contact"]}
+          }
+        }
+      },
+      "examples": [
+        {
+          "v": 1,
+          "id": 2,
+          "type": "resolved",
+          "body": {
+            "origin": "postqnet.pages.dev",
+            "path": "/page?x=1",
+            "fragment": "part",
+            "fingerprint": "abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrsa",
+            "suites": [{"id": 1, "label": "X-Wing (X25519 + ML-KEM-768)", "experimental": false, "you": null}],
+            "trust": "first_contact"
+          }
+        }
+      ]
+    },
+    "granted": {
+      "description": "The tunnel is up and the site has proven its identity.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "granted"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["grant_id", "loopback_origin", "domain", "capability", "ttl_s"],
+          "properties": {
+            "grant_id": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+            "loopback_origin": {"type": "string", "pattern": "^http://.+[.][a-z2-7]{26}[.]localhost:[0-9]+$"},
+            "domain": {"type": "string", "pattern": "^[a-z2-7]{26}[.]localhost$"},
+            "capability": {
+              "type": "string",
+              "description": "256 random bits, base64url. The only secret in this protocol",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            },
+            "ttl_s": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+          }
+        }
+      },
+      "examples": [
+        {
+          "v": 1,
+          "id": 3,
+          "type": "granted",
+          "body": {
+            "grant_id": 1,
+            "loopback_origin": "http://postqnet.pages.dev.abcdefghijklmnop.localhost:31337",
+            "domain": "abcdefghijklmnop.localhost",
+            "capability": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "ttl_s": 900
+          }
+        }
+      ]
+    },
+    "reply_status": {
+      "description": "`connected` is false while the tunnel rests. It comes back with the next request.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "status"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connected", "epoch", "age_s", "suite", "rtt_ms", "bytes_in", "bytes_out", "expires_in_s"],
+          "properties": {
+            "connected": {"type": "boolean"},
+            "epoch": {"type": "integer", "minimum": 0},
+            "age_s": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+            "suite": {"type": "string"},
+            "rtt_ms": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+            "bytes_in": {"type": "integer", "minimum": 0},
+            "bytes_out": {"type": "integer", "minimum": 0},
+            "expires_in_s": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+          }
+        }
+      },
+      "examples": [
+        {
+          "v": 1,
+          "id": 4,
+          "type": "status",
+          "body": {
+            "connected": true,
+            "epoch": 3,
+            "age_s": 41,
+            "suite": "X-Wing (X25519 + ML-KEM-768)",
+            "rtt_ms": 38,
+            "bytes_in": 10485760,
+            "bytes_out": 20480,
+            "expires_in_s": 512
+          }
+        }
+      ]
+    },
+    "done": {
+      "description": "Answers `revoke` and `forget`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "done"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      },
+      "examples": [{"v": 1, "id": 5, "type": "done", "body": {}}]
+    },
+    "pong": {
+      "description": "Answers `ping`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "pong"},
+        "body": {"type": "object", "additionalProperties": false, "required": ["pad"], "properties": {"pad": {"type": "string"}}}
+      },
+      "examples": [{"v": 1, "id": 7, "type": "pong", "body": {"pad": "xxxx"}}]
+    },
+    "error": {
+      "description": "Can answer any request. With ID 0 it concerns the connection as a whole.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "error"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "name", "text", "detail"],
+          "properties": {
+            "code": {"type": "integer"},
+            "name": {"type": "string"},
+            "text": {"type": "string", "description": "One sentence for the user"},
+            "detail": {"type": "string"}
+          }
+        }
+      },
+      "examples": [
+        {
+          "v": 1,
+          "id": 2,
+          "type": "error",
+          "body": {
+            "code": 201,
+            "name": "PIN_MISMATCH",
+            "text": "The server's identity is not the one in the link or the one saved earlier.",
+            "detail": ""
+          }
+        }
+      ]
+    },
+    "event": {
+      "description": "Something happened to a grant. Answers nothing, so its ID is 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "id", "type", "body"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"const": 0},
+        "type": {"const": "event"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["grant_id", "kind", "epoch", "code", "text"],
+          "properties": {
+            "grant_id": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+            "kind": {"enum": ["epoch", "stalled", "closed", "expired"]},
+            "epoch": {"type": "integer", "minimum": 0},
+            "code": {"type": ["integer", "null"], "description": "A code from PROTOCOL.md, section 12"},
+            "text": {"type": ["string", "null"]}
+          }
+        }
+      },
+      "examples": [{"v": 1, "id": 0, "type": "event", "body": {"grant_id": 1, "kind": "epoch", "epoch": 4, "code": null, "text": null}}]
+    }
+  }
+}

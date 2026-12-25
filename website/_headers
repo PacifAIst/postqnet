@@ -1,0 +1,19 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+
+/.well-known/pqn.json
+  Content-Type: application/json
+  Cache-Control: no-cache, no-transform
+
+/pqn.json
+  Content-Type: application/json
+  Cache-Control: no-cache, no-transform

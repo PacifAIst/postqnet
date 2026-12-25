@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[package]
+name = "pqn-ipc"
+description = "Error codes and native-messaging types, free of cryptography"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+postcard.workspace = true

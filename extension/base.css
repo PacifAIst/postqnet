@@ -1,0 +1,70 @@
+/*
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+*/
+
+/* A road tunnel: the address stands on a motorway sign, green arrows and red
+   crosses mark open and closed lanes, and the experimental parts are lit by
+   sodium lamps. The type is Overpass, drawn after motorway lettering.
+   `cargo xtask brand` copies this folder to the extension and the websites. */
+
+@font-face { font-family: Overpass; src: url("fonts/overpass.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Overpass Mono"; src: url("fonts/overpass-mono.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --sign: #0a4fa3;
+  --sign-hi: #0d61c6;
+  --paint: #fff;
+  --lining: light-dark(#eef1f3, #1a1e21);
+  --panel: light-dark(#fff, #23292d);
+  --asphalt: light-dark(#1f2529, #eef1f3);
+  --kerb: light-dark(#525c64, #a7b2ba);
+  --line: light-dark(#c9d1d7, #3c454c);
+  --link: light-dark(#0a4fa3, #8ebdf7);
+  --go: light-dark(#0b7a3b, #4cc27f);
+  --stop: light-dark(#b8121e, #ff8087);
+  --lamp: light-dark(#8f5400, #ffb84d);
+  --donate: #17804a;
+  --donate-hi: #1e9a5a;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--lining); color: var(--asphalt); font: 400 1.0625rem/1.55 Overpass, "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3 { margin: 0; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
+p { margin: 0 0 1em; }
+a { color: var(--link); text-underline-offset: 0.16em; }
+code, .fingerprint { font-family: "Overpass Mono", ui-monospace, monospace; }
+:focus-visible { outline: 3px solid light-dark(#1f2529, #ffb84d); outline-offset: 3px; }
+
+.brand { display: inline-flex; align-items: center; gap: 0.55rem; color: inherit; text-decoration: none; font-weight: 800; font-size: 1.15rem; }
+.brand img { width: 1.9rem; height: 1.9rem; }
+.donate { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.35rem 0.95rem 0.25rem; border-radius: 999px; background: var(--donate); color: #fff; font-weight: 700; font-size: 0.95rem; text-decoration: none; white-space: nowrap; }
+.donate:hover { background: var(--donate-hi); }
+.donate::before { content: "♥"; margin-right: 0.4em; }
+
+/* The sign. A white line runs inside its edge, as on the road. */
+.plate { position: relative; display: block; margin: 0; padding: 1.35em 1.5em 1.2em; border-radius: 0.65em; background: var(--sign); color: var(--paint); font-weight: 700; font-size: 1.35rem; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
+.plate::after { content: ""; position: absolute; inset: 0.3em; border: 0.14em solid var(--paint); border-radius: 0.42em; pointer-events: none; }
+.plate .rest { display: block; margin-top: 0.3em; font-size: 0.72em; font-weight: 500; }
+
+/* Lane signals: a green arrow for open, a red cross for closed, an amber bar
+   for waiting. The shapes differ, so the colours are not needed to read them. */
+.lane { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.6rem; align-items: start; }
+.lane::before { content: ""; width: 1.5rem; height: 1.5rem; background: currentColor; -webkit-mask: var(--shape) center / contain no-repeat; mask: var(--shape) center / contain no-repeat; }
+.lane.open::before { color: var(--go); --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2h4v12l4.6-4.6 2.8 2.8L12 21.6 2.6 12.2l2.8-2.8L10 14z'/%3E%3C/svg%3E"); }
+.lane.shut::before { color: var(--stop); --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.6 2.8 12 9.2l6.4-6.4 2.8 2.8L14.8 12l6.4 6.4-2.8 2.8L12 14.8l-6.4 6.4-2.8-2.8L9.2 12 2.8 5.6z'/%3E%3C/svg%3E"); }
+.lane.wait::before { color: var(--lamp); --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 10h18v4H3z'/%3E%3C/svg%3E"); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.9rem; padding: 0.6rem 1.35rem 0.5rem; border: 2px solid var(--sign); border-radius: 0.45rem; background: var(--sign); color: #fff; font: 700 1.05rem/1.2 Overpass, "Segoe UI", system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.btn:hover { background: var(--sign-hi); border-color: var(--sign-hi); }
+.btn.quiet { background: transparent; border-color: var(--line); color: var(--asphalt); }
+.btn.quiet:hover { border-color: var(--asphalt); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin: 0; }
+
+.fingerprint { display: flex; flex-wrap: wrap; gap: 0.25rem 0.95rem; margin: 0; padding: 0; list-style: none; font-size: 1.05rem; font-weight: 500; }
+.small { font-size: 0.92rem; color: var(--kerb); }

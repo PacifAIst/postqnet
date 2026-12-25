@@ -1,0 +1,24 @@
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+
+PostQNet
+Source code: https://github.com/PacifAIst/postqnet
+
+Credit
+  The tunnel protocol spoken by the BoringTun library was designed by
+  Jason A. Donenfeld (zx2c4) for the WireGuard(R) project,
+  https://www.wireguard.com/. PostQNet gratefully credits that work.
+
+Independence
+  PostQNet is an independent MVP. It is not an official WireGuard release
+  and is not affiliated with, sponsored by or endorsed by Jason A. Donenfeld
+  or the WireGuard project. "WireGuard" and the "WireGuard" logo are
+  registered trademarks of Jason A. Donenfeld.
+
+Third-party code
+  BoringTun, Copyright (c) 2019 Cloudflare, Inc. BSD-3-Clause.
+  Overpass fonts, Copyright 2021 The Overpass Project Authors. OFL-1.1.
+  X-Wing test vectors from draft-connolly-cfrg-xwing-kem-11, by its authors.
+  Every package contains THIRD-PARTY.txt with the full list of libraries and
+  their license texts. `cargo xtask licenses` writes the same list.

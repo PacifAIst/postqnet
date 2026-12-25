@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[package]
+name = "pqn-bench"
+description = "Benchmarks: run.py drives this program and writes the report"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Not the workspace's lints: opening a TUN device takes one unsafe call.
+
+[target.'cfg(target_os = "linux")'.dependencies]
+pqn-kem.workspace = true
+pqn-proto.workspace = true
+pqn-epoch.workspace = true
+pqn-tunnel.workspace = true
+pqn-carrier.workspace = true
+pqn-guard.workspace = true
+boringtun.workspace = true
+tokio.workspace = true
+quinn.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+serde_json.workspace = true
+rustix.workspace = true
+# For the comparison of key exchanges only: the same crates that pqn-kem uses.
+x-wing.workspace = true
+ml-kem.workspace = true
+x25519-dalek.workspace = true
+sha2.workspace = true
+sha3.workspace = true

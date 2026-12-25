@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      crates:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns: ["*"]

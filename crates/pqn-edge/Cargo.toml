@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[package]
+name = "pqn-edge"
+description = "The PostQNet server: ends the tunnel and forwards to one site"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pqn-proto.workspace = true
+pqn-epoch.workspace = true
+pqn-tunnel.workspace = true
+pqn-carrier.workspace = true
+pqn-guard.workspace = true
+tokio.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+bytes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+zeroize.workspace = true

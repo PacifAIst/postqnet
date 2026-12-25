@@ -1,0 +1,485 @@
+// Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+// Licensed under the Business Source License 1.1 (BSL-1.1).
+// See LICENSE file in the repository root for full terms.
+
+/*
+ * PQN/1 across epochs: the chain of roots, retries with attempt numbers, the
+ * edge's candidate and commit, and the replay window of the tunnel.
+ * docs/PROTOCOL.md, sections 6, 7 and 7.1.
+ *
+ * pqn1.spthy analyses one exchange in full: both halves of X-Wing, the outer
+ * TLS exporters and interception. This theory keeps the message flow, the
+ * chaining key and the checks of crates/pqn-epoch and crates/pqn-tunnel, and
+ * treats X-Wing as one ideal KEM (public-key encryption of a fresh key). The
+ * client's static key, which the protocol seals and hashes into the
+ * transcript, enters the chaining key after the first encapsulation.
+ *
+ *   client                                       edge
+ *   state: epoch n, attempt a, root r            state: expected epoch n, root r,
+ *                                                       candidate, peer
+ *   PQ-INIT (sid, n, a)          ---------->     answers only epoch n; a candidate
+ *                                                is replaced only by a higher attempt
+ *                                <----------     PQ-RESP, keys mixed with its root r
+ *   installs epoch n, root r'
+ *   confirm under the new key    ---------->     commit: root r', expects n + 1,
+ *                                                the session belongs to this client
+ *
+ * Two consecutive epochs, E1 and E2, with two attempts each (A1, A2): the
+ * client may give up A1 at any time and start A2 with a new ephemeral key.
+ * E1 is a session's first epoch, whose previous root is public (64 zero
+ * bytes); E2 builds on E1's root. The rules depend on the epoch number only
+ * through the root, and a public root is the worst case for the earlier
+ * epoch, so what holds for E1 and E2 holds for any epochs n and n + 1.
+ * Bounding epochs and attempts keeps every proof finite; with unbounded
+ * counters the prover unrolls the retry loop and the chain without end.
+ *
+ * The adversary controls the network, delays, repeats and reorders messages
+ * across attempts, epochs and sessions, and can reveal at any time: the
+ * site's key, a client's key, the ephemeral key of any attempt, and the root
+ * of any epoch (a memory snapshot).
+ *
+ * Outside this theory, and where it is checked instead:
+ *  - time: when to rotate (95 to 110 s), the 120 s and 150 s limits, the 30 s
+ *    overlap, erasure and timeouts. The simulation of crates/pqn-epoch
+ *    (1,000,000 sessions over a hostile network) and the random walks of its
+ *    failure state machine check them, and the benchmarks measure real
+ *    rotations.
+ *  - the tunnel engine (BoringTun, unmodified, Noise IKpsk2): its replay
+ *    window enters as a restriction (each packet once per key), its own
+ *    handshake is not modelled. With the epoch's psk it only adds protection.
+ *  - padding, the inner streams, and anything below the outer exporter
+ *    (pqn1.spthy covers the exporter and E103).
+ *
+ *   tamarin-prover --prove formal/pqn1-epochs.spthy
+ */
+
+theory PQN1_Epochs
+begin
+
+builtins: hashing, symmetric-encryption, asymmetric-encryption, natural-numbers
+
+macros: CK1(hd, PS, ct1, epk, k1) = h(<'D2', hd, PS, ct1, epk, k1>),
+        CK2(ck1, PC, k2) = h(<'D3', ck1, PC, k2>),
+        CK3(ck2, k3) = h(<'D4', ck2, k3>),
+        CK4(ck3, r) = h(<'D5', ck3, r>),
+        KEY(ck) = h(<'key', ck>),
+        PSK(ck4) = h(<'D6', ck4>),
+        ROOT(ck4) = h(<'D7', ck4>)
+
+/* Where to look first. "state": the facts that carry fresh values from
+   answer to candidate to commit. "seals": the key confirmations and the
+   secrets behind them. */
+tactic: state
+presort: s
+prio:
+  regex ".*(Cand|Offer)\(.*"
+prio:
+  regex ".*KU\( ~.*"
+deprio:
+  regex ".*KU\( senc\(.*"
+
+tactic: seals
+presort: s
+prio:
+  regex ".*ClientWaits\(.*"
+prio:
+  regex ".*KU\( senc\('(ok|confirm)'.*"
+prio:
+  regex ".*KU\( ~(k1|k2|k3|e|ltk|m).*"
+prio:
+  regex ".*KU\( h\(.*"
+deprio:
+  regex ".*KU\( (aenc|senc\(aenc|senc\(pk).*"
+
+tactic: commits
+presort: s
+prio:
+  regex ".*Cand\(.*"
+prio:
+  regex ".*KU\( senc\('confirm'.*"
+prio:
+  regex ".*KU\( ~(k1|k2|k3|e|ltk|m).*"
+prio:
+  regex ".*KU\( h\(.*"
+deprio:
+  regex ".*KU\( (aenc|senc\(aenc|senc\(pk).*"
+deprio:
+  regex ".*(ClientWaits|ClientSt|ClientNext|EdgeSt|EdgeNext|NoCand)\(.*"
+
+tactic: once
+presort: s
+prio:
+  regex ".*(ClientWaits|ClientSt|ClientNext)\(.*"
+deprio:
+  regex ".*KU\(.*"
+
+tactic: data
+presort: s
+prio:
+  regex ".*(!EdgeKey|Cand)\(.*"
+prio:
+  regex ".*KU\( senc\(<'data'.*"
+prio:
+  regex ".*KU\( ~(k1|k2|k3|e|ltk|m).*"
+prio:
+  regex ".*KU\( h\(.*"
+deprio:
+  regex ".*KU\( (aenc|senc\(aenc|senc\(pk|senc\('confirm').*"
+deprio:
+  regex ".*(ClientWaits|ClientSt|ClientNext|EdgeSt|EdgeNext|NoCand|Offer)\(.*"
+
+tactic: secrecy
+presort: s
+prio:
+  regex ".*ClientWaits\(.*"
+prio:
+  regex ".*KU\( ~(k1|k2|k3|e|ltk|m).*"
+prio:
+  regex ".*KU\( h\(.*"
+deprio:
+  regex ".*KU\( (aenc|senc).*"
+deprio:
+  regex ".*(ClientSt|ClientNext|EdgeSt|EdgeNext|NoCand|Offer|Cand)\(.*"
+
+/* Session IDs are 16 random bytes sent in clear: public names here, each
+   used by one session. */
+restriction SessionOnce:
+  "All s #i #j. SessionOnce(s) @ #i & SessionOnce(s) @ #j ==> #i = #j"
+
+/* The tunnel engine's replay window: each packet once per session and key. */
+restriction ReplayWindow:
+  "All es k m #i #j. Window(es, k, m) @ #i & Window(es, k, m) @ #j ==> #i = #j"
+
+restriction OneSiteKey:
+  "All S #i #j. SiteKeyOnce(S) @ #i & SiteKeyOnce(S) @ #j ==> #i = #j"
+
+restriction OneClientKey:
+  "All C #i #j. ClientKeyOnce(C) @ #i & ClientKeyOnce(C) @ #j ==> #i = #j"
+
+/* --- keys and what the adversary may learn ---------------------------- */
+
+rule Site_Key:
+    [ Fr(~ltk) ]
+  --[ SiteKeyOnce($S), SiteSecret($S, ~ltk) ]->
+    [ !SiteLtk($S, ~ltk), !SitePk($S, pk(~ltk)), Out(pk(~ltk)) ]
+
+rule Client_Key:
+    [ Fr(~ltk) ]
+  --[ ClientKeyOnce($C), ClientKey($C, pk(~ltk)), ClientSecret($C, ~ltk) ]->
+    [ !ClientLtk($C, ~ltk), Out(pk(~ltk)) ]
+
+rule Reveal_Site:
+    [ !SiteLtk(S, k) ] --[ RevealSite(S) ]-> [ Out(k) ]
+
+rule Reveal_Client:
+    [ !ClientLtk(C, k) ] --[ RevealClient(C) ]-> [ Out(k) ]
+
+rule Reveal_Ephemeral:
+    [ !Eph(sid, %n, %a, e) ] --[ RevealEph(sid, %n, %a) ]-> [ Out(e) ]
+
+rule Reveal_Root:
+    [ !Root(sid, %n, r) ] --[ RevealRoot(sid, %n) ]-> [ Out(r) ]
+
+/* --- client --------------------------------------------------------------- */
+
+rule Client_Start:
+    [ !SitePk($S, PS), !ClientLtk($C, ~ltk) ]
+  --[ ClientSession($C, $S, $sid), SessionOnce($sid) ]->
+    [ ClientSt($C, $S, $sid, %1, %1, 'zero') ]
+
+/* The waiting state keeps the attempt's fresh values; the rule that reads the
+   answer derives the keys again from them, as the code keeps the handshake
+   state of the running attempt. */
+rule Client_Init:
+    let hd  = <'init', $sid, %n, %a, $S>
+        ct1 = aenc(~k1, PS)
+        ck1 = CK1(hd, PS, ct1, pk(~e), ~k1)
+    in
+    [ ClientSt($C, $S, $sid, %n, %a, rin), !SitePk($S, PS), !ClientLtk($C, ~ltk), Fr(~k1), Fr(~e) ]
+  --[ ClientAttempt($C, $S, $sid, %n, %a), EphOf($sid, %n, %a, ~e), InitKey($S, ~k1), Sent(<hd, ct1, pk(~e), senc(pk(~ltk), KEY(ck1))>) ]->
+    [ Out(<hd, ct1, pk(~e), senc(pk(~ltk), KEY(ck1))>), !Eph($sid, %n, %a, ~e),
+      ClientWaits($C, $S, $sid, %n, %a, rin, ~k1, ~e) ]
+
+/* No answer, or a reason worth retrying: the second attempt, same epoch,
+   same root, new ephemeral key. */
+rule Client_Retry:
+    [ ClientWaits(C, S, sid, %n, %1, rin, k1, e) ]
+  --[ ClientAbandons(C, S, sid, %n, %1, pk(e)) ]->
+    [ ClientSt(C, S, sid, %n, %1 %+ %1, rin) ]
+
+/* Reads PQ-RESP: installs the epoch, confirms, and moves on to E2 after E1. */
+rule Client_Accept:
+    let hd  = <'init', $sid, %n, %a, $S>
+        ck1 = CK1(hd, PS, aenc(~k1, PS), pk(~e), ~k1)
+        hr  = <'resp', $sid, %n, %a, $S>
+        ck2 = CK2(ck1, pk(~ltk), k2)
+        ck3 = CK3(ck2, k3)
+        ck4 = CK4(ck3, rin)
+    in
+    [ ClientWaits($C, $S, $sid, %n, %a, rin, ~k1, ~e), !SitePk($S, PS), !ClientLtk($C, ~ltk),
+      In(<hr, aenc(k2, pk(~e)), senc(aenc(k3, pk(~ltk)), KEY(ck2)), senc('ok', KEY(ck4))>) ]
+  --[ ClientInstalls($C, $S, $sid, %n, %a, PSK(ck4), rin, ROOT(ck4)), Recv(<hr, aenc(k2, pk(~e)), senc(aenc(k3, pk(~ltk)), KEY(ck2)), senc('ok', KEY(ck4))>), Sent(senc('confirm', PSK(ck4))) ]->
+    [ ClientNext($C, $S, $sid, %n, ROOT(ck4)),
+      !ClientEpochKey($C, $S, $sid, %n, PSK(ck4)), !Root($sid, %n, ROOT(ck4)),
+      Out(senc('confirm', PSK(ck4))) ]
+
+rule Client_Next:
+    [ ClientNext(C, S, sid, %1, r) ] --> [ ClientSt(C, S, sid, %1 %+ %1, %1, r) ]
+
+rule Client_Send:
+    [ !ClientEpochKey(C, S, sid, %n, k), Fr(~m) ]
+  --[ ClientSends(C, S, sid, %n, k, ~m), Sent(senc(<'data', ~m>, k)) ]->
+    [ Out(senc(<'data', ~m>, k)) ]
+
+/* --- edge ----------------------------------------------------------------- */
+
+/* One outer connection. The first commit binds it to one client and session ID. */
+rule Edge_Start:
+    [ Fr(~es) ] --[ EdgeSession($S, ~es) ]-> [ EdgeSt($S, ~es, 'none', %1, 'zero'), NoCand($S, ~es, %1) ]
+
+/* PQ-INIT for the expected epoch, before the session belongs to anyone. */
+rule Edge_Answer_Unbound:
+    let hd  = <'init', sid, %n, %a, $S>
+        ck1 = CK1(hd, pk(~ltk), aenc(k1, pk(~ltk)), epk, k1)
+        hr  = <'resp', sid, %n, %a, $S>
+        ck2 = CK2(ck1, PC, ~k2)
+        ck4 = CK4(CK3(ck2, ~k3), root)
+    in
+    [ EdgeSt($S, ~es, 'none', %n, root), !SiteLtk($S, ~ltk), Fr(~k2), Fr(~k3),
+      In(<hd, aenc(k1, pk(~ltk)), epk, senc(PC, KEY(ck1))>) ]
+  --[ EdgeAnswers($S, ~es, PC, sid, %n, %a, PSK(ck4)), RespKey(epk, ~k2), StaticKey(PC, ~k3), Recv(<hd, aenc(k1, pk(~ltk)), epk, senc(PC, KEY(ck1))>), Sent(<hr, aenc(~k2, epk), senc(aenc(~k3, PC), KEY(ck2)), senc('ok', KEY(ck4))>) ]->
+    [ EdgeSt($S, ~es, 'none', %n, root),
+      Out(<hr, aenc(~k2, epk), senc(aenc(~k3, PC), KEY(ck2)), senc('ok', KEY(ck4))>),
+      Offer($S, ~es, PC, sid, %n, %a, k1, epk, ~k2, ~k3) ]
+
+/* The same once the session belongs to client PC with session ID sid. */
+rule Edge_Answer_Bound:
+    let hd  = <'init', sid, %n, %a, $S>
+        ck1 = CK1(hd, pk(~ltk), aenc(k1, pk(~ltk)), epk, k1)
+        hr  = <'resp', sid, %n, %a, $S>
+        ck2 = CK2(ck1, PC, ~k2)
+        ck4 = CK4(CK3(ck2, ~k3), root)
+    in
+    [ EdgeSt($S, ~es, <PC, sid>, %n, root), !SiteLtk($S, ~ltk), Fr(~k2), Fr(~k3),
+      In(<hd, aenc(k1, pk(~ltk)), epk, senc(PC, KEY(ck1))>) ]
+  --[ EdgeAnswers($S, ~es, PC, sid, %n, %a, PSK(ck4)), RespKey(epk, ~k2), StaticKey(PC, ~k3), Recv(<hd, aenc(k1, pk(~ltk)), epk, senc(PC, KEY(ck1))>), Sent(<hr, aenc(~k2, epk), senc(aenc(~k3, PC), KEY(ck2)), senc('ok', KEY(ck4))>) ]->
+    [ EdgeSt($S, ~es, <PC, sid>, %n, root),
+      Out(<hr, aenc(~k2, epk), senc(aenc(~k3, PC), KEY(ck2)), senc('ok', KEY(ck4))>),
+      Offer($S, ~es, PC, sid, %n, %a, k1, epk, ~k2, ~k3) ]
+
+/* The result becomes the candidate, if the epoch is still the expected one. */
+rule Edge_Take:
+    [ Offer(S, ~es, PC, sid, %n, %a, k1, epk, k2, k3), EdgeSt(S, ~es, peer, %n, root), NoCand(S, ~es, %n) ]
+  --[ EdgeTakes(S, ~es, %n, %a) ]->
+    [ EdgeSt(S, ~es, peer, %n, root), Cand(S, ~es, PC, sid, %n, %a, k1, epk, k2, k3) ]
+
+/* A candidate is replaced only by a higher attempt (crates/pqn-epoch,
+   Server::offer): A2 replaces A1, nothing replaces A2. */
+rule Edge_Take_Newer:
+    [ Offer(S, ~es, PC, sid, %n, %1 %+ %1, k1, epk, k2, k3), EdgeSt(S, ~es, peer, %n, root),
+      Cand(S, ~es, PC0, sid0, %n, %1, k10, epk0, k20, k30) ]
+  --[ EdgeTakes(S, ~es, %n, %1 %+ %1), EdgeDrops(S, ~es, %n, %1) ]->
+    [ EdgeSt(S, ~es, peer, %n, root), Cand(S, ~es, PC, sid, %n, %1 %+ %1, k1, epk, k2, k3) ]
+
+/* The first valid packet under the candidate's key commits it: its root
+   counts from now on, the edge expects the next epoch, and the session
+   belongs to this client. */
+rule Edge_Commit:
+    let hd  = <'init', sid, %n, %a, $S>
+        ck1 = CK1(hd, pk(~ltk), aenc(k1, pk(~ltk)), epk, k1)
+        ck4 = CK4(CK3(CK2(ck1, PC, ~k2), ~k3), root)
+    in
+    [ EdgeSt($S, ~es, peer, %n, root), Cand($S, ~es, PC, sid, %n, %a, k1, epk, ~k2, ~k3), !SiteLtk($S, ~ltk),
+      In(senc('confirm', PSK(ck4))) ]
+  --[ EdgeCommits($S, ~es, PC, sid, %n, %a, epk, PSK(ck4), root), Recv(senc('confirm', PSK(ck4))) ]->
+    [ EdgeNext($S, ~es, <PC, sid>, %n, ROOT(ck4)), !EdgeKey($S, ~es, PC, sid, %n, PSK(ck4)) ]
+
+rule Edge_Next:
+    [ EdgeNext(S, es, peer, %1, r) ] --> [ EdgeSt(S, es, peer, %1 %+ %1, r), NoCand(S, es, %1 %+ %1) ]
+
+rule Edge_Data:
+    [ !EdgeKey(S, ~es, PC, sid, %n, k), In(senc(<'data', m>, k)) ]
+  --[ EdgeData(S, ~es, PC, sid, %n, k, m), Window(~es, k, m), Recv(senc(<'data', m>, k)) ]->
+    [ ]
+
+/* --- where secrets can come from ------------------------------------------ */
+
+lemma site_ltk_secret [reuse]:
+  "All S k #i #j. SiteSecret(S, k) @ #i & K(k) @ #j ==> Ex #r. RevealSite(S) @ #r & #r < #j"
+
+lemma client_ltk_secret [reuse]:
+  "All C k #i #j. ClientSecret(C, k) @ #i & K(k) @ #j ==> Ex #r. RevealClient(C) @ #r & #r < #j"
+
+lemma eph_secret [reuse]:
+  "All sid %n %a e #i #j. EphOf(sid, %n, %a, e) @ #i & K(e) @ #j
+   ==> Ex #r. RevealEph(sid, %n, %a) @ #r & #r < #j"
+
+lemma k1_source [reuse]:
+  "All S k #i #j. InitKey(S, k) @ #i & K(k) @ #j ==> Ex #r. RevealSite(S) @ #r & #r < #j"
+
+lemma k2_source [reuse]:
+  "All sid %n %a e k #i #l #j. RespKey(pk(e), k) @ #i & EphOf(sid, %n, %a, e) @ #l & K(k) @ #j
+   ==> Ex #r. RevealEph(sid, %n, %a) @ #r & #r < #j"
+
+lemma k3_source [reuse]:
+  "All C ltk k #i #l #j. StaticKey(pk(ltk), k) @ #i & ClientSecret(C, ltk) @ #l & K(k) @ #j
+   ==> Ex #r. RevealClient(C) @ #r & #r < #j"
+
+/* --- authentication ----------------------------------------------------------- */
+
+/* Conclusions name only reveals, never "the adversary knows x": in Tamarin an
+   adversary's knowledge in a conclusion is not tied to what it can compute. */
+
+/* A client that installs keys shares them with an edge of the real site, for
+   the same session, epoch and attempt, unless the site's key was revealed
+   before. */
+lemma client_authentication [reuse, heuristic={seals}]:
+  "All C S sid %n %a psk rin rout #i.
+       ClientInstalls(C, S, sid, %n, %a, psk, rin, rout) @ #i
+   ==> (Ex es PC #j. EdgeAnswers(S, es, PC, sid, %n, %a, psk) @ #j & #j < #i)
+     | (Ex #r. RevealSite(S) @ #r & #r < #i)"
+
+/* The chain's own guarantee: a site key stolen during a session does not let
+   the thief take over that session. Once an epoch is set up with the real
+   edge, the next exchange can only succeed with the real edge, as long as
+   that epoch's root and ephemeral key stay in memory. */
+lemma stolen_site_key_cannot_take_over [heuristic={seals}]:
+  "All C S sid %a %b psk rin rout psk0 rin0 #i #i0.
+       ClientInstalls(C, S, sid, %1 %+ %1, %a, psk, rin, rout) @ #i
+     & ClientInstalls(C, S, sid, %1, %b, psk0, rin0, rin) @ #i0
+   ==> (Ex es PC #j. EdgeAnswers(S, es, PC, sid, %1 %+ %1, %a, psk) @ #j & #j < #i)
+     | (Ex #r. RevealSite(S) @ #r & #r < #i0)
+     | (Ex #r. RevealRoot(sid, %1) @ #r)
+     | (Ex #r. RevealEph(sid, %1, %b) @ #r)"
+
+/* An edge commits only keys that the client installed, for the same session,
+   epoch and attempt, unless the client's key was revealed before. */
+lemma edge_authentication [reuse, heuristic={commits}]:
+  "All S es PC sid %n %a epk psk rin C #i #c.
+       EdgeCommits(S, es, PC, sid, %n, %a, epk, psk, rin) @ #i & ClientKey(C, PC) @ #c
+   ==> (Ex rout #j. ClientInstalls(C, S, sid, %n, %a, psk, rin, rout) @ #j & #j < #i)
+     | (Ex #r. RevealClient(C) @ #r & #r < #i)"
+
+/* The client installs each epoch of a session once: whatever answers arrive,
+   only the running attempt's result counts, and then it moves on. */
+lemma client_installs_each_epoch_once [reuse, heuristic={once}]:
+  "All C S sid %n %a %b k1 k2 r1 r2 o1 o2 #i #j.
+       ClientInstalls(C, S, sid, %n, %a, k1, r1, o1) @ #i & ClientInstalls(C, S, sid, %n, %b, k2, r2, o2) @ #j
+   ==> #i = #j"
+
+/* Never two keys for one epoch: whatever the network does with attempts and
+   epochs, client and edge hold the same key, the same previous root and the
+   same attempt for the same epoch number. */
+lemma same_key_at_both_ends:
+  "All C S sid %n %a %b kc rc oc es PC epk ke re #i #j #c.
+       ClientInstalls(C, S, sid, %n, %a, kc, rc, oc) @ #i & EdgeCommits(S, es, PC, sid, %n, %b, epk, ke, re) @ #j
+     & ClientKey(C, PC) @ #c
+   ==> (kc = ke & rc = re & %a = %b) | (Ex #r. RevealClient(C) @ #r)"
+
+/* A delayed or repeated PQ-INIT of an attempt that the client gave up (named
+   by its ephemeral key) never becomes the edge's key. */
+lemma abandoned_attempts_never_commit [heuristic={once}]:
+  "All C S sid %n %a %b es PC epk k r #i #j #c.
+       ClientAbandons(C, S, sid, %n, %a, epk) @ #i & EdgeCommits(S, es, PC, sid, %n, %b, epk, k, r) @ #j & ClientKey(C, PC) @ #c
+   ==> (Ex #r. RevealClient(C) @ #r)"
+
+/* --- secrecy along the chain --------------------------------------------------- */
+
+/* An epoch's key is secret unless the site's key was revealed before the
+   exchange ended, or all three keys that a recording would need were
+   revealed at some time: the site's, the attempt's ephemeral one and the
+   client's. */
+lemma epoch_secrecy [heuristic={secrecy}]:
+  "All C S sid %n %a psk rin rout #i #k.
+       ClientInstalls(C, S, sid, %n, %a, psk, rin, rout) @ #i & K(psk) @ #k
+   ==> (Ex #r. RevealSite(S) @ #r & #r < #i)
+     | ((Ex #r. RevealSite(S) @ #r) & (Ex #r. RevealEph(sid, %n, %a) @ #r) & (Ex #r. RevealClient(C) @ #r))"
+
+/* Post-compromise secrecy through the chain: the next epoch's key stays
+   secret even if the site's key, the client's key and the next attempt's
+   ephemeral key are all revealed later, as long as this epoch was set up
+   while the site's key was safe and its root and ephemeral key stay in
+   memory. */
+lemma chain_secrecy [heuristic={secrecy}]:
+  "All C S sid %a %b psk rin rout psk0 rin0 #i #i0 #k.
+       ClientInstalls(C, S, sid, %1 %+ %1, %a, psk, rin, rout) @ #i
+     & ClientInstalls(C, S, sid, %1, %b, psk0, rin0, rin) @ #i0 & K(psk) @ #k
+   ==> (Ex #r. RevealSite(S) @ #r & #r < #i0)
+     | (Ex #r. RevealRoot(sid, %1) @ #r)
+     | (Ex #r. RevealEph(sid, %1, %b) @ #r)"
+
+/* The root that the next epoch builds on: the same, or a memory snapshot. */
+lemma root_secrecy [heuristic={secrecy}]:
+  "All C S sid %n %a psk rin rout #i #k.
+       ClientInstalls(C, S, sid, %n, %a, psk, rin, rout) @ #i & K(rout) @ #k
+   ==> (Ex #r. RevealRoot(sid, %n) @ #r)
+     | (Ex #r. RevealSite(S) @ #r & #r < #i)
+     | ((Ex #r. RevealSite(S) @ #r) & (Ex #r. RevealEph(sid, %n, %a) @ #r) & (Ex #r. RevealClient(C) @ #r))"
+
+/* --- data ------------------------------------------------------------------------ */
+
+/* A packet that the edge accepts under an epoch's key was sent by a client
+   under that key, unless the key of the client that the edge committed to was
+   revealed. */
+lemma data_authentication [heuristic={data}]:
+  "All S es PC sid %n k m C #i #c.
+       EdgeData(S, es, PC, sid, %n, k, m) @ #i & ClientKey(C, PC) @ #c
+   ==> (Ex C2 S2 sid2 %n2 #j. ClientSends(C2, S2, sid2, %n2, k, m) @ #j & #j < #i) | (Ex #r. RevealClient(C) @ #r)"
+
+/* Keys differ between sessions and epochs, so the window of one key is enough:
+   no packet can be replayed into another epoch or another session. */
+lemma keys_never_repeat [heuristic={state}]:
+  "All S1 S2 es1 es2 P1 P2 s1 s2 %n1 %n2 %a1 %a2 e1 e2 k r1 r2 #i #j.
+       EdgeCommits(S1, es1, P1, s1, %n1, %a1, e1, k, r1) @ #i & EdgeCommits(S2, es2, P2, s2, %n2, %a2, e2, k, r2) @ #j
+   ==> #i = #j"
+
+/* --- the model can run ------------------------------------------------------------ */
+
+#ifdef EXECUTABLE
+/* Checks that the model can run, apart from the other lemmas:
+     tamarin-prover -D=EXECUTABLE --stop-on-trace=BFS --prove='runs_*' formal/pqn1-epochs.spthy
+   The restrictions below only remove traces (one site, one client, one edge
+   session, each attempt answered once, only first attempts, an honest
+   network, nothing revealed),
+   so a trace found under them is a trace of the model above; they make the
+   breadth-first search short. */
+restriction one_edge_session:
+  "All S1 S2 e1 e2 #i #j. EdgeSession(S1, e1) @ #i & EdgeSession(S2, e2) @ #j ==> #i = #j"
+restriction one_client_session:
+  "All C1 C2 S1 S2 s1 s2 #i #j. ClientSession(C1, S1, s1) @ #i & ClientSession(C2, S2, s2) @ #j ==> #i = #j"
+/* The edge answers each attempt of an epoch once, and attempts are 1 or 2,
+   as the client sends them: this cuts the loop of an edge that keeps
+   answering in its own state, which a depth-first search otherwise follows
+   for ever. */
+restriction one_answer_per_attempt:
+  "All S es P1 P2 s1 s2 %n %a k1 k2 #i #j. EdgeAnswers(S, es, P1, s1, %n, %a, k1) @ #i & EdgeAnswers(S, es, P2, s2, %n, %a, k2) @ #j ==> #i = #j"
+restriction two_attempts:
+  "All S es P s %n %a k #i. EdgeAnswers(S, es, P, s, %n, %a, k) @ #i ==> (%a = %1) | (%a = %1 %+ %1)"
+/* Messages arrive only as an honest party sent them: a trace found under
+   this restriction has a passive network, which shows that the rules can
+   run in order; the other lemmas are proved without it. */
+restriction honest_network:
+  "All m #i. Recv(m) @ #i ==> Ex #j. Sent(m) @ #j & #j < #i"
+/* Only first attempts are answered: retries are left out of these runs,
+   which makes the search for the second epoch short enough. */
+restriction first_attempts:
+  "All S es P s %n %a k #i. EdgeAnswers(S, es, P, s, %n, %a, k) @ #i ==> %a = %1"
+restriction nothing_revealed:
+  "(All X #r. RevealSite(X) @ #r ==> F) & (All X #r. RevealClient(X) @ #r ==> F)
+ & (All s %n %a #r. RevealEph(s, %n, %a) @ #r ==> F) & (All s %n #r. RevealRoot(s, %n) @ #r ==> F)"
+
+/* The client installs an epoch's keys. */
+lemma runs_client_installs [hide_lemma=client_authentication, hide_lemma=edge_authentication, hide_lemma=client_installs_each_epoch_once]:
+  exists-trace "Ex C S sid %n %a k r o #i. ClientInstalls(C, S, sid, %n, %a, k, r, o) @ #i"
+
+/* The edge commits the first epoch. */
+lemma runs_edge_commits [hide_lemma=client_authentication, hide_lemma=edge_authentication, hide_lemma=client_installs_each_epoch_once]:
+  exists-trace "Ex S es PC sid e k r #i. EdgeCommits(S, es, PC, sid, %1, %1, e, k, r) @ #i"
+
+/* The edge commits the second epoch, on the root of the first. */
+lemma runs_second_epoch [hide_lemma=client_authentication, hide_lemma=edge_authentication, hide_lemma=client_installs_each_epoch_once]:
+  exists-trace "Ex S es PC sid e k r #i. EdgeCommits(S, es, PC, sid, %1 %+ %1, %1, e, k, r) @ #i"
+#endif
+
+
+end

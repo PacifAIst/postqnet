@@ -1,0 +1,85 @@
+<!--
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+-->
+
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Open with PostQNet?</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="ui.css">
+<script type="module" src="consent.js"></script>
+<body class="page">
+<header class="top">
+  <span class="brand"><img src="logo.svg" alt="">PostQNet</span>
+  <a class="donate" href="https://whydonate.com/en/fundraising/support-100-free-open-source-github-repositories/" target="_blank" rel="noreferrer">Donate</a>
+</header>
+<main>
+  <p id="loading" role="status">Looking up the site…</p>
+
+  <form id="ask" hidden>
+    <p class="plate">pqn://<span id="origin"></span><span id="path" class="rest"></span></p>
+    <h1>Open this site through PostQNet?</h1>
+
+    <section class="identity">
+      <h2>The site's identity</h2>
+      <ol id="fingerprint" class="fingerprint" aria-label="Fingerprint in groups of four"></ol>
+      <p id="trust"></p>
+      <label id="tofu" class="tofu" hidden><input id="tofu-ok" type="checkbox"><span>I have no fingerprint for this site. Trust this identity from now on, on its web server's word alone.</span></label>
+    </section>
+
+    <section id="you" class="identity" hidden>
+      <h2>Your key for this site</h2>
+      <ol id="your-key" class="fingerprint" aria-label="Your key in groups of four"></ol>
+      <p>This site opens only for people on its list. If you are new here, send this key to its owner first.</p>
+      <p class="actions"><button id="copy" class="btn quiet" type="button">Copy your key</button></p>
+    </section>
+
+    <fieldset id="ttl">
+      <legend>Allow this tab for</legend>
+      <div class="segments">
+        <label><input type="radio" name="ttl" value="900" checked><span>15 minutes</span></label>
+        <label><input type="radio" name="ttl" value="3600"><span>1 hour</span></label>
+        <label><input type="radio" name="ttl" value="28800"><span>8 hours</span></label>
+      </div>
+    </fieldset>
+
+    <details>
+      <summary>Algorithms and packet sizes</summary>
+      <fieldset class="choices"><legend>Key exchange</legend><div id="suites"></div></fieldset>
+      <fieldset id="padding" class="choices">
+        <legend>Packet sizes</legend>
+        <label><input type="radio" name="padding" value="off" checked><span>As they are</span></label>
+        <label><input type="radio" name="padding" value="bucket"><span>Rounded up to three sizes<small>Hides the exact size of what you load.</small></span></label>
+        <label><input type="radio" name="padding" value="full"><span>All the same size<small>Hides the most and uses the most data.</small></span></label>
+      </fieldset>
+    </details>
+
+    <p class="actions">
+      <button id="yes" class="btn" type="submit" disabled>Open for 15 minutes</button>
+      <button id="no" class="btn quiet" type="button">Don't open</button>
+    </p>
+    <p id="progress" role="status"></p>
+  </form>
+
+  <section id="problem" hidden>
+    <h1 id="p-title">This site did not open</h1>
+    <div id="caught" class="critical" role="alert" hidden>
+      <p class="critical-head">Interception detected. Not one byte of the page was sent.</p>
+      <p id="caught-what"></p>
+      <dl id="caught-facts"></dl>
+      <p id="caught-told"></p>
+      <p class="actions"><button id="caught-copy" class="btn" type="button">Copy the report</button></p>
+    </div>
+    <div class="lane shut"><p id="p-text"></p></div>
+    <p id="p-help"></p>
+    <p><code id="p-code"></code></p>
+    <p class="actions"><button id="again" class="btn" type="button">Try again</button> <button id="back" class="btn quiet" type="button">Go back</button></p>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!--
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+-->
+
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>PostQNet</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="ui.css">
+<script type="module" src="popup.js"></script>
+<body class="popup">
+<header class="top">
+  <span class="brand"><img src="logo.svg" alt="">PostQNet</span>
+  <a class="donate" href="https://whydonate.com/en/fundraising/support-100-free-open-source-github-repositories/" target="_blank" rel="noreferrer">Donate</a>
+</header>
+
+<section id="on" hidden>
+  <p class="plate">pqn://<span id="site"></span></p>
+  <p id="state" class="lane open"><span></span></p>
+  <dl>
+    <dt>Keys</dt><dd id="keys"></dd>
+    <dt>Key exchange</dt><dd id="suite"></dd>
+    <dt>Data</dt><dd id="data"></dd>
+    <dt>Round trip</dt><dd id="rtt"></dd>
+    <dt>Access ends in</dt><dd id="ends"></dd>
+  </dl>
+  <h2>The site's identity</h2>
+  <ol id="fingerprint" class="fingerprint"></ol>
+  <p class="actions"><button id="end" class="btn">End access</button> <button id="forget" class="btn quiet">Forget this site</button></p>
+</section>
+
+<section id="changed" hidden>
+  <p class="plate">pqn://<span id="changed-site"></span></p>
+  <p class="lane shut"><span>This site's identity is not the one you accepted before.</span></p>
+  <p>Forget the old one only if the site has announced a change somewhere you trust. Then choose "Try again" on the page.</p>
+  <p class="actions"><button id="drop" class="btn quiet">Forget the old identity</button></p>
+</section>
+
+<section id="off" hidden>
+  <p>This page does not use PostQNet.</p>
+  <form id="go">
+    <label for="address">Open an address</label>
+    <div class="field"><span class="scheme">pqn://</span><input id="address" autocomplete="off" spellcheck="false" placeholder="postqnet.pages.dev" required></div>
+    <p class="actions"><button type="submit" class="btn">Open</button></p>
+  </form>
+  <p class="actions" id="links-row" hidden><button id="links" class="btn quiet"></button></p>
+</section>
+
+<label class="setting"><input id="strict" type="checkbox"><span>Fingerprint links only<small>Never open a site on first contact, when nothing but its web server vouches for its identity.</small></span></label>
+</body>
+</html>

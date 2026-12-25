@@ -1,0 +1,19 @@
+/*
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+*/
+
+body { max-width: 42rem; margin: 0 auto; padding: 1.4rem 1.25rem 3rem; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+h1 { font-size: clamp(1.9rem, 1.2rem + 3vw, 3rem); font-weight: 850; margin: clamp(2rem, 6vw, 3.5rem) 0 1.4rem; }
+h2 { font-size: 1.5rem; margin: 2.6rem 0 0.5rem; }
+.plate { margin-bottom: 1.5rem; font-size: clamp(1.15rem, 0.7rem + 2.2vw, 1.9rem); }
+.plate .rest { font-size: 1.05rem; }
+#tries { list-style: none; margin: 1.2rem 0 1.4rem; padding: 0; border-top: 2px solid var(--line); }
+#tries li { padding: 0.75rem 0 0.6rem; border-bottom: 1px solid var(--line); }
+#tries p { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+#tries span { font-weight: 700; }
+#sum { font-weight: 700; min-height: 1.6em; }
+#result { margin: 0.8rem 0 0; min-height: 1.6em; }
+footer { margin-top: 3rem; padding-top: 1.2rem; border-top: 2px solid var(--line); }

@@ -1,0 +1,81 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[workspace]
+resolver = "3"
+members = ["crates/*", "benchmarks", "xtask"]
+
+[workspace.package]
+version = "0.2.1"
+edition = "2024"
+rust-version = "1.89"
+license = "BUSL-1.1"
+repository = "https://github.com/PacifAIst/postqnet"
+authors = ["Manuel Herrador Muñoz"]
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.dependencies]
+pqn-kem = { path = "crates/pqn-kem" }
+pqn-proto = { path = "crates/pqn-proto" }
+pqn-ipc = { path = "crates/pqn-ipc" }
+pqn-epoch = { path = "crates/pqn-epoch" }
+pqn-tunnel = { path = "crates/pqn-tunnel" }
+pqn-carrier = { path = "crates/pqn-carrier" }
+pqn-guard = { path = "crates/pqn-guard" }
+
+# Tunnel engine: BSD-3-Clause, used unpatched.
+boringtun = "=0.7.1"
+
+# Hybrid KEMs and the inner key schedule.
+x-wing = { version = "=0.1.1", features = ["getrandom", "zeroize"] }
+ml-kem = { version = "=0.3.8", features = ["getrandom", "zeroize"] }
+x25519-dalek = { version = "3", features = ["static_secrets", "zeroize"] }
+sha2 = "0.11"
+sha3 = "0.12"
+shake = "0.1"
+hkdf = "0.13"
+chacha20poly1305 = "0.11"
+getrandom = "0.3"
+zeroize = { version = "1", features = ["derive"] }
+subtle = "2"
+
+# Outer connection. AWS-LC here, RustCrypto inside: two separate ML-KEM codebases.
+wtransport = { version = "=0.7.2", default-features = false, features = ["aws-lc-rs", "quinn", "self-signed"] }
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs", "aws-lc-rs"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws-lc-rs"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs"] }
+webpki-roots = "1"
+
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "io-std", "signal", "fs"] }
+hyper = { version = "1", features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+base64 = "0.22"
+rustix = { version = "1", features = ["time", "process", "thread", "net"] }
+landlock = "0.4"
+seccompiler = "0.5"
+windows-sys = "0.61"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+# For pqn-edge: a fault in one session must not end all the others.
+[profile.server]
+inherits = "release"
+panic = "unwind"
+
+[profile.dev.package."*"]
+opt-level = 2

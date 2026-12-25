@@ -1,0 +1,66 @@
+{
+  "_license": "Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved. Licensed under the Business Source License 1.1 (BSL-1.1). See LICENSE file in the repository root for full terms.",
+  "manifest_version": 3,
+  "name": "PostQNet",
+  "version": "0.2.1",
+  "description": "Opens pqn:// addresses through a post-quantum tunnel to the site's own server.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwhgPXkJ7hCPGHjA6+qFEpT6Q4dXLmQjtg5nSC/hfTHAwP87QODrrOj6SB1ylVIEi5kBfjFSDu9VgFEQXBBjkctCHalEZAvPkB5o7aowI3BBJrNDkEvlz7kliyq3F6s8HxIRTxgIPccu18kje6bTsanj/dwieCBwhLtmiTVe0rW8/JA6H6Kwhj/WIbOk0wkgOAxfk0BQk6VLZ60Cjwg20woGTB5+cfStWlojKnkpCIOqbWFRbRYd42xo4vbET7DE9/dIEKJjscbz+OSgFJB41cqz6ySYIF4Dx2eoHetjwpVsaLZt1/dfYWIr6BtwLpuK+Vz3yg4ZCX8XaXMCZ9NpdYQIDAQAB",
+  "minimum_chrome_version": "152",
+  "incognito": "not_allowed",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "sw.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "PostQNet"
+  },
+  "omnibox": {
+    "keyword": "pqn"
+  },
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "scripting",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "http://*.localhost/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://postqnet.pages.dev/*",
+        "http://*.localhost/*"
+      ],
+      "js": [
+        "links.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "http://*.localhost/*"
+      ],
+      "js": [
+        "guard.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "world": "MAIN"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-ancestors 'none'"
+  }
+}

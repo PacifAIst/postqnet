@@ -1,0 +1,110 @@
+<!--
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+-->
+
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PostQNet: web pages through a post-quantum tunnel</title>
+<meta name="description" content="PostQNet opens pqn:// addresses through a tunnel to the site's own server, with hybrid post-quantum keys that change every two minutes. If the connection can't be protected, the page doesn't open.">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="site.js"></script>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top wrap">
+  <a class="brand" href="/"><img src="logo.svg" alt="">PostQNet</a>
+  <nav aria-label="Sections">
+    <a href="#route">How it works</a>
+    <a href="#refuses">When it refuses</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/PacifAIst/postqnet">Code</a>
+  </nav>
+  <a class="donate" href="https://whydonate.com/en/fundraising/support-100-free-open-source-github-repositories/" target="_blank" rel="noreferrer">Donate</a>
+</header>
+
+<main id="main">
+<section class="hero wrap">
+  <h1>This address goes through a post-quantum tunnel</h1>
+  <a class="plate" id="demo" href="pqn://postqnet.pages.dev/">pqn://postqnet.pages.dev</a>
+  <div class="lane wait" id="signal"><p id="signal-text">Your browser needs PostQNet to follow this address. Without it, clicking the sign does nothing.</p></div>
+  <p class="lead">Click it, and the page comes straight from the site's own server, inside a tunnel that gets new keys about every two minutes. If something on the way tries to read or weaken the connection, the page does not open.</p>
+  <p class="actions">
+    <a class="btn" href="#install">Install on Windows</a>
+    <a class="btn quiet" href="https://github.com/PacifAIst/postqnet">Read the code</a>
+  </p>
+</section>
+
+<section class="route" id="route">
+  <div class="wrap">
+    <h2>From your click to the site</h2>
+    <ol class="road">
+      <li><h3>The extension asks</h3><p>It shows the address and the identity of the server. Nothing connects until you agree, and your yes counts for one site, in one tab, for the time you pick.</p></li>
+      <li><h3>The bridge holds the keys</h3><p>A small program on your computer opens the tunnel. The browser and its pages never see a key.</p></li>
+      <li><h3>The tunnel crosses the internet</h3><p>It runs over WebTransport on UDP port 443. Its keys come from X25519 and ML-KEM-768 together, so they hold as long as one of the two does.</p></li>
+      <li><h3>The server hands it on</h3><p>The tunnel ends on the site's own server. The site behind it needs no changes.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap keys">
+  <div>
+    <h2>New keys about every two minutes</h2>
+    <p>The next keys are ready before the old ones run out, and both work for up to 30 seconds. So downloads keep going, and then the old keys are erased. The exact moment varies between 95 and 110 seconds.</p>
+    <p>Someone who records the traffic today and breaks X25519 years from now still gets nothing. They would have to break ML-KEM-768 as well.</p>
+  </div>
+  <figure>
+    <div class="lanes" role="img" aria-label="Three sets of keys over six minutes. Each one sends for about 100 seconds and then receives for up to 30 more, while the next one has already taken over.">
+      <div style="--from:0;--send:102;--end:132"><b>Keys 1</b><i></i></div>
+      <div style="--from:102;--send:103;--end:133"><b>Keys 2</b><i></i></div>
+      <div style="--from:205;--send:102;--end:132"><b>Keys 3</b><i></i></div>
+      <p><span style="--at:0">0</span><span style="--at:120">2 min</span><span style="--at:240">4 min</span></p>
+    </div>
+    <figcaption><span class="is-send">sends and receives</span> <span class="is-old">only receives, then erased</span></figcaption>
+  </figure>
+</section>
+
+<section class="wrap refuses" id="refuses">
+  <h2>When it refuses</h2>
+  <p>There is no weaker connection to fall back to. If one of these happens, the page stays closed and says why.</p>
+  <dl>
+    <div><dt class="lane shut"><span>A network removes the post-quantum part of the encryption</span></dt><dd>Some middleboxes do this without a word. PostQNet offers nothing else, so the connection ends.</dd></div>
+    <div><dt class="lane shut"><span>Something opens the connection and builds its own</span></dt><dd>Company proxies and some antivirus programs do. PostQNet notices even if your computer trusts their certificate.</dd></div>
+    <div><dt class="lane shut"><span>The server shows a different identity than last time</span></dt><dd>There is no button to continue anyway.</dd></div>
+    <div><dt class="lane shut"><span>New keys do not arrive in time</span></dt><dd>Sending stops after 120 seconds and the old keys are erased.</dd></div>
+    <div><dt class="lane shut"><span>A page tries to reach anything beside its site</span></dt><dd>Images, scripts, WebRTC or other programs on your computer: the browser blocks it. The demo page shows you.</dd></div>
+  </dl>
+</section>
+
+<section class="wrap install" id="install">
+  <h2>Install on Windows</h2>
+  <p>For Chrome or Edge, version 152 or newer. It needs no administrator rights.</p>
+  <ol>
+    <li><b>Download <a href="download/PostQNet-Windows.zip">PostQNet for Windows</a></b> and unzip it. The <a href="download/SHA256SUMS">checksum</a> tells you that the file arrived intact.</li>
+    <li><b>Double-click <code>install.cmd</code>.</b> It puts the program into your user folder and tells your browsers where it is. The program is not signed yet, so Windows may warn you: choose <b>More info</b>, then <b>Run anyway</b>.</li>
+    <li><b>Add the extension.</b> Open <code>chrome://extensions</code> (in Edge <code>edge://extensions</code>), switch on <b>Developer mode</b>, choose <b>Load unpacked</b> and pick the folder that the installer shows.</li>
+    <li><b>Reload this page</b> and click the sign at the top.</li>
+  </ol>
+</section>
+
+<section class="wrap limits">
+  <h2>What to know before you rely on it</h2>
+  <ul>
+    <li>This is an early version, and nobody outside the project has audited it.</li>
+    <li>It is not a VPN. It opens sites that run a PostQNet server. For your whole computer there is <a href="https://postqpn.com">PostQPN</a>, from the same author.</li>
+    <li>The server at the other end still sees your IP address.</li>
+    <li>Cookies, WebSockets and service workers do not work on pqn:// pages yet.</li>
+  </ul>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>PostQNet is source-available under the <a href="https://github.com/PacifAIst/postqnet/blob/main/LICENSE">Business Source License 1.1</a>: free in production for up to 5 users, with a commercial license above that. <a href="https://github.com/PacifAIst/postqnet">Source code</a>, <a href="https://github.com/PacifAIst/postqnet/blob/main/docs/PROTOCOL.md">protocol</a> and <a href="https://github.com/PacifAIst/postqnet/blob/main/NOTICE">credits</a>. By PacifAIst.</p>
+  <a class="donate" href="https://whydonate.com/en/fundraising/support-100-free-open-source-github-repositories/" target="_blank" rel="noreferrer">Donate</a>
+</footer>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[package]
+name = "pqn-proto"
+description = "PQN/1 messages, key schedule, identities, addresses and error codes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pqn-ipc.workspace = true
+pqn-kem.workspace = true
+sha2.workspace = true
+hkdf.workspace = true
+chacha20poly1305.workspace = true
+x25519-dalek.workspace = true
+zeroize.workspace = true
+getrandom.workspace = true
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true

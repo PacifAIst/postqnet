@@ -1,0 +1,7 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]

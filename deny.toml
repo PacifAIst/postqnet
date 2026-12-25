@@ -1,0 +1,44 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+# cargo deny check
+
+[graph]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "x86_64-pc-windows-gnu"]
+
+[licenses]
+# Libraries under these licenses can be part of a program under the Business
+# Source License. The GPL family and other people's BUSL-1.1 code cannot, and
+# are left out on purpose. See LICENSE-BOUNDARIES.md.
+allow = [
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+confidence-threshold = 0.9
+# Our own packages are not published to a registry. They are under BUSL-1.1.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[advisories]
+yanked = "deny"
+ignore = [
+  # The bug is in code that only a nightly compiler builds, for multiplying
+  # full curve points. This crate comes in through the tunnel engine, which
+  # does X25519 only, and the advisory says X25519 is not affected.
+  { id = "RUSTSEC-2026-0620", reason = "X25519 only, built on stable" },
+]

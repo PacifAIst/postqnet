@@ -1,0 +1,41 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[package]
+name = "pqn-carrier"
+description = "The outer connection: WebTransport over HTTP/3 with post-quantum TLS only, and the key file download"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Lets tests trust their own web certificate and local addresses. Never part of
+# a release: `cargo xtask release` checks for it.
+test-hooks = []
+
+[dependencies]
+pqn-proto.workspace = true
+pqn-tunnel.workspace = true
+wtransport.workspace = true
+quinn.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+webpki-roots.workspace = true
+tokio.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+bytes.workspace = true
+sha2.workspace = true
+getrandom.workspace = true
+
+[dev-dependencies]
+pqn-epoch.workspace = true

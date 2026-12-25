@@ -1,0 +1,31 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[package]
+name = "pqn-kem"
+description = "Hybrid key encapsulation for PQN/1: X-Wing and the experimental PQN-XP1024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+x-wing.workspace = true
+ml-kem.workspace = true
+x25519-dalek.workspace = true
+sha3.workspace = true
+shake.workspace = true
+getrandom.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+aws-lc-rs = "1.20"

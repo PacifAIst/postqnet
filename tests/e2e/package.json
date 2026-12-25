@@ -1,0 +1,10 @@
+{
+  "_license": "Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved. Licensed under the Business Source License 1.1 (BSL-1.1). See LICENSE file in the repository root for full terms.",
+  "name": "postqnet-e2e",
+  "private": true,
+  "license": "BUSL-1.1",
+  "type": "module",
+  "scripts": { "test": "node run.mjs" },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "playwright-core": "1.63.0" }
+}

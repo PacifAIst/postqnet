@@ -1,0 +1,65 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+# Random input for everything that reads data from outside.
+# cargo install cargo-fuzz, then: cargo +nightly fuzz run streams
+[package]
+name = "pqn-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "BUSL-1.1"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Not part of the main workspace: nothing here is ever shipped.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+futures-util = { version = "0.3", default-features = false }
+tokio = { version = "1", features = ["io-util"] }
+serde_json = "1"
+pqn-proto = { path = "../crates/pqn-proto" }
+pqn-tunnel = { path = "../crates/pqn-tunnel" }
+
+[profile.release]
+debug = 1
+overflow-checks = true
+
+[[bin]]
+name = "exchange"
+path = "fuzz_targets/exchange.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "streams"
+path = "fuzz_targets/streams.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "packets"
+path = "fuzz_targets/packets.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "key_file"
+path = "fuzz_targets/key_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "local_messages"
+path = "fuzz_targets/local_messages.rs"
+test = false
+doc = false
+bench = false

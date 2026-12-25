@@ -1,0 +1,116 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PQN_COMMIT: ${{ github.sha }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - name: headers, protected names, copied files, versions
+        run: cargo xtask lint
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: 200,000 simulated sessions
+        run: cargo test --release -p pqn-epoch
+        env:
+          PQN_SIM_RUNS: "200000"
+      - name: 300 simulated networks
+        run: cargo test --release -p pqn-tunnel
+        env:
+          PQN_SIM_RUNS: "300"
+      - run: shellcheck deploy/server/vps-setup.sh
+      - run: cargo build --profile server -p pqn-edge
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: target/server/pqn-edge
+
+  licenses:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bf6969bd3a28ab1842040f7b8c52369e73543eba # v2.1.5
+
+  windows:
+    runs-on: windows-2025
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - run: cargo test -p pqn-kem -p pqn-proto -p pqn-epoch -p pqn-tunnel -p pqn-carrier -p pqn-guard -p pqn-host -p pqn-bridge
+      - run: cargo build --release -p pqn-host -p pqn-bridge
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: |
+            target/release/pqn-host.exe
+            target/release/pqn-bridge.exe
+
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: cargo build -p pqn-edge -p pqn-host -p pqn-bench
+      - run: cargo build -p pqn-bridge --features test-hooks
+      - run: npm ci
+        working-directory: tests/e2e
+      - name: libraries that Chrome needs
+        run: npx playwright-core install-deps chromium
+        working-directory: tests/e2e
+      # The current stable Chrome for Testing, as visitors have it. The
+      # Chromium that comes with the test library can be older.
+      - name: Chrome for Testing
+        run: |
+          npx --yes @puppeteer/browsers@3.3.3 install chrome@stable --path "$RUNNER_TEMP/browsers" | tail -n 1 | tee "$RUNNER_TEMP/chrome.txt"
+          echo "CHROME=$(cut -d' ' -f2- "$RUNNER_TEMP/chrome.txt")" >> "$GITHUB_ENV"
+      - name: let the browser build its own sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: tests in a real browser
+        run: node run.mjs
+        working-directory: tests/e2e
+
+  # The folder that a release needs, ready to download from the run's page.
+  package:
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: built
+      - run: chmod +x built/linux/pqn-edge && cargo xtask package --edge built/linux/pqn-edge --windows built/windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PostQNet
+          path: dist/PostQNet
+          include-hidden-files: true

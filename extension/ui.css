@@ -1,0 +1,76 @@
+/*
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+*/
+
+/* The consent page and the toolbar popup. */
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+/* ---- consent page */
+
+.page { max-width: 38rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+.page main { margin-top: clamp(1.5rem, 6vh, 4rem); }
+.page h1 { font-size: 1.75rem; margin: 1.6rem 0 1.5rem; }
+.page h2, legend { font-size: 1rem; font-weight: 700; letter-spacing: 0; margin: 0 0 0.4rem; padding: 0; }
+.identity { margin: 0 0 1.7rem; }
+.identity .fingerprint { margin-bottom: 0.7rem; }
+.identity p { margin: 0; }
+.identity .actions { margin-top: 0.8rem; }
+
+fieldset { min-width: 0; margin: 0 0 1.5rem; padding: 0; border: 0; }
+.segments { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 24rem; }
+.segments label { position: relative; }
+.segments input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.segments span { display: block; padding: 0.6rem 0.4rem 0.45rem; border: 2px solid var(--line); margin-left: -2px; text-align: center; background: var(--panel); }
+.segments label:first-of-type span { margin-left: 0; border-radius: 0.45rem 0 0 0.45rem; }
+.segments label:last-of-type span { border-radius: 0 0.45rem 0.45rem 0; }
+.segments input:checked + span { position: relative; z-index: 1; border-color: var(--sign); background: var(--sign); color: #fff; font-weight: 700; }
+.segments input:focus-visible + span { outline: 3px solid light-dark(#1f2529, #ffb84d); outline-offset: 2px; z-index: 2; }
+
+details { margin: 0 0 1.8rem; }
+summary { cursor: pointer; color: var(--link); font-weight: 600; }
+details > fieldset { margin: 1rem 0 0; }
+.choices label { display: grid; grid-template-columns: 1.2rem 1fr; gap: 0.55rem; padding: 0.25rem 0; }
+.choices input { width: 1.1rem; height: 1.1rem; margin: 0.2rem 0 0; accent-color: var(--sign); }
+.choices small { display: block; font-size: 0.92rem; color: var(--kerb); }
+.lamp, .choices .lamp, .first_contact { color: var(--lamp); font-weight: 600; }
+#progress { min-height: 1.6em; margin: 0.9rem 0 0; color: var(--kerb); }
+#problem h1 { margin-top: 0; }
+#problem .lane { margin: 0 0 1.2rem; }
+#problem .lane p { margin: 0; }
+#p-code { color: var(--kerb); font-size: 0.92rem; }
+
+/* ---- popup */
+
+.popup { width: 22rem; font-size: 0.98rem; line-height: 1.45; }
+.popup .top { padding: 0.85rem 1rem 0.75rem; }
+.popup .brand { font-size: 1.05rem; }
+.popup .brand img { width: 1.6rem; height: 1.6rem; }
+.popup .donate { min-height: 1.95rem; font-size: 0.88rem; }
+.popup section { padding: 0 1rem 1.1rem; }
+.popup .plate { font-size: 1.02rem; }
+.popup .lane { margin: 0.95rem 0 0.8rem; font-weight: 600; }
+.popup dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0 0 1rem; }
+.popup dt { color: var(--kerb); }
+.popup dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.popup h2 { font-size: 0.98rem; font-weight: 700; letter-spacing: 0; margin: 0 0 0.35rem; }
+.popup .fingerprint { font-size: 0.9rem; gap: 0.1rem 0.75rem; margin-bottom: 1.1rem; }
+.popup .btn { min-height: 2.5rem; font-size: 0.98rem; padding-inline: 1.05rem; }
+.popup label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+.field { display: flex; align-items: center; border: 2px solid var(--line); border-radius: 0.45rem; background: var(--panel); padding-left: 0.7rem; margin-bottom: 0.8rem; }
+.field:focus-within { border-color: var(--sign); }
+.field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; padding: 0.6rem 0.7rem 0.45rem 0.1rem; }
+.field .scheme { padding-top: 0.15rem; color: var(--kerb); }
+#links-row { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.critical { border: 2px solid var(--stop); border-left-width: 0.5rem; border-radius: 0.45rem; padding: 0.9rem 1.1rem 0.4rem; margin: 0 0 1.4rem; background: color-mix(in srgb, var(--stop) 7%, transparent); }
+.critical-head { color: var(--stop); font-weight: 800; font-size: 1.08rem; margin: 0 0 0.5rem; }
+.critical dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0.6rem 0; }
+.critical dt { color: var(--kerb); }
+.critical dd { margin: 0; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.tofu { display: flex; gap: 0.55rem; align-items: start; margin-top: 0.6rem; font-weight: 600; color: var(--lamp); }
+.tofu input { margin-top: 0.25rem; }
+.popup .setting { display: flex; gap: 0.55rem; align-items: start; margin: 0; padding: 0.8rem 1rem 1rem; border-top: 1px solid var(--line); }
+.popup .setting small { display: block; font-weight: 400; color: var(--kerb); }
+.popup .setting input { margin-top: 0.3rem; }

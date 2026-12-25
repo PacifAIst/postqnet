@@ -1,0 +1,48 @@
+<!--
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+-->
+
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You came through the tunnel</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="demo.css">
+<script type="module" src="demo.js"></script>
+<body>
+<header class="top">
+  <span class="brand"><img src="logo.svg" alt="">PostQNet demo</span>
+  <a class="donate" href="https://whydonate.com/en/fundraising/support-100-free-open-source-github-repositories/" target="_blank" rel="noreferrer">Donate</a>
+</header>
+<main>
+  <h1>You came through the tunnel</h1>
+  <p class="plate"><span id="address">pqn://postqnet.pages.dev</span><span class="rest">This page is not on Cloudflare. It came from the server at the other end of your tunnel.</span></p>
+  <p>Your address bar shows a local name that ends in <code>.localhost</code>. That is the tunnel's opening on your own computer, and it works only in this tab. Click the PostQNet button in the toolbar to see the keys and how old they are.</p>
+
+  <h2>This page is trying to get out</h2>
+  <p>Right now it runs the tricks a hostile page would use to reach something beside its own site.</p>
+  <ul id="tries">
+    <li class="lane wait" data-try="fetch"><p>Fetch data from another website<span></span></p></li>
+    <li class="lane wait" data-try="image"><p>Load an image from another website<span></span></p></li>
+    <li class="lane wait" data-try="local"><p>Talk to another program on your computer<span></span></p></li>
+    <li class="lane wait" data-try="socket"><p>Open a WebSocket to another server<span></span></p></li>
+    <li class="lane wait" data-try="webrtc"><p>Find out your network addresses with WebRTC<span></span></p></li>
+    <li class="lane wait" data-try="worker"><p>Leave a script behind that runs later<span></span></p></li>
+  </ul>
+  <p id="sum" role="status"></p>
+  <p>A link you click yourself still works: <a id="home" href="https://postqnet.pages.dev/">back to the project page</a>. Leaving the site ends its access.</p>
+
+  <h2>How fast is it?</h2>
+  <p class="actions"><button id="speed" class="btn" type="button">Download 10 MB through the tunnel</button></p>
+  <p id="result" role="status"></p>
+
+  <footer>
+    <p class="small">The programs that brought you this page are source-available under the Business Source License 1.1. <a href="https://github.com/PacifAIst/postqnet">Read the source code that runs here</a>.</p>
+  </footer>
+</main>
+</body>
+</html>

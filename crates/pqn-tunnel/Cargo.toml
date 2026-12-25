@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+# Licensed under the Business Source License 1.1 (BSL-1.1).
+# See LICENSE file in the repository root for full terms.
+
+[package]
+name = "pqn-tunnel"
+description = "The tunnel: one BoringTun instance per epoch, byte streams, and the session drivers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pqn-proto.workspace = true
+pqn-epoch.workspace = true
+boringtun.workspace = true
+tokio.workspace = true
+futures-util.workspace = true
+bytes.workspace = true
+zeroize.workspace = true
+getrandom.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true

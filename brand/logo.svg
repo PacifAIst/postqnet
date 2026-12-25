@@ -1,0 +1,12 @@
+<!--
+Copyright (c) 2026 Manuel Herrador Muñoz. All rights reserved.
+Licensed under the Business Source License 1.1 (BSL-1.1).
+See LICENSE file in the repository root for full terms.
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="PostQNet">
+  <!-- A road tunnel's portal on a sign: the way in, and the lane through it. -->
+  <rect width="108" height="108" rx="22" fill="#0A4FA3"/>
+  <path d="M24 85V54a30 30 0 0 1 60 0v31H69V54a15 15 0 0 0-30 0v31z" fill="#FFF"/>
+  <path d="M51.6 60h4.8l.7 9h-6.2zM50.4 74h7.2l.9 11h-9z" fill="#FFF"/>
+</svg>
