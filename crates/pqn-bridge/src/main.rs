@@ -28,7 +28,13 @@ fn refuse(id: u32, code: Code) -> ExitCode {
 /// that the resolver may load. It never starts programs.
 #[cfg(target_os = "linux")]
 fn confine(folder: &std::path::Path) {
-    let read = ["/etc", "/usr", "/lib", "/lib64", "/run/systemd/resolve", "/run/resolvconf", "/dev/urandom"].map(std::path::Path::new);
+    let mut read = ["/etc", "/usr", "/lib", "/lib64", "/run/systemd/resolve", "/run/resolvconf", "/run/NetworkManager", "/dev/urandom"]
+        .map(std::path::Path::new)
+        .to_vec();
+    // The name servers can be written down anywhere: /etc/resolv.conf is often
+    // a link, on WSL to /mnt/wsl/resolv.conf. Only that one file is added.
+    let name_servers = std::fs::canonicalize("/etc/resolv.conf").ok();
+    read.extend(name_servers.as_deref());
     pqn_guard::only_these_files(&read, &[folder]);
     pqn_guard::no_exec();
 }

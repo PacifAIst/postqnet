@@ -22,7 +22,7 @@ export const ORIGIN = 'postqnet.pages.dev';
 const EXTENSION = path.join(ROOT, 'extension');
 const ID = fs.readFileSync(path.join(EXTENSION, 'ID'), 'utf8').trim();
 export const BIN = process.env.PQN_BIN ?? path.join(ROOT, 'target/debug');
-const CHROME = findChrome();
+export const CHROME = findChrome();
 
 /** Chrome for Testing: the one named in $CHROME, or the newest that docs/TESTING.md put into ~/chrome. */
 function findChrome() {
