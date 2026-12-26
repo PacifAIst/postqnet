@@ -153,7 +153,7 @@ First put the PostQNet button where you can see it: click the puzzle piece in th
 | | Do this | Good if |
 |---|---|---|
 | **1. A normal visit** | Open <https://postqnet.pages.dev>, click the blue sign, then **Open for 15 minutes** | The demo page opens and the PostQNet button shows **PQ** |
-| **2. New keys** | Leave the demo open. Click the PostQNet button and look at **Keys**. Look again after five minutes | It says "Set 1, … s old" at first. The number of the set grows about every 100 seconds, and the page keeps working |
+| **2. New keys** | Click the PostQNet button on the demo's tab and look at **Keys**. Leave the page alone and look again after four minutes | "Set 1, … s old" at first, and "Set 3" after four minutes: the keys change about every 100 seconds. After five minutes without traffic it says "Resting" and "Erased". That is right, too: reload the page, and it goes on |
 | **3. First contact is a choice** | In the demo's tab, click the PostQNet button, then **Forget this site** twice. Open a new tab, click the PostQNet button, type `postqnet.pages.dev` under "Open an address" and choose **Open** | There is a box "I have no fingerprint for this site…", and **Open for 15 minutes** stays grey until you tick it |
 | **4. Fingerprint links only** | Open the site as in check 3, then forget it again in the same way. Open a new tab, click the PostQNet button, tick **Fingerprint links only**, type the same address and choose **Open** | "This site did not open" with `PQN-E210`. Then open <https://postqnet.pages.dev> and click the blue sign: that one opens, because its link carries the fingerprint. Take the tick away again |
 | **5. The server cannot start a stream** | Nothing. The automatic test `the_edge_cannot_open_a_stream` covers it | |
