@@ -264,6 +264,16 @@ test('WebRTC stays shut in the page and in every kind of frame', async () => {
   stun.close();
 });
 
+test('the demo page finds every way out blocked, and says so', async () => {
+  const page = await open(main, `${lab.edge.link}demo/index.html`);
+  await page.waitForFunction(() => document.getElementById('sum').textContent, null, { timeout: 15_000 });
+  const lines = await page.$$eval('#tries li', (all) => all.map((l) => `${l.dataset.try}: ${l.querySelector('span').textContent} (${l.className})`));
+  assert.deepEqual(lines, ['fetch', 'image', 'local', 'socket', 'webrtc', 'worker'].map((n) => `${n}: Blocked (lane safe)`));
+  assert.match(await page.textContent('#sum'), /^Nothing got out/);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+  await page.close();
+});
+
 test('a browser that does not hold pages back gets no page at all', async () => {
   const c = await lab.chrome('open-browser', { args: ['--disable-features=ConnectionAllowlists'] });
   lab.requests.length = 0;

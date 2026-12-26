@@ -157,6 +157,12 @@ export class Lab {
       const u = new URL(q.url, 'http://x');
       this.requests.push({ method: q.method, url: q.url, headers: q.headers, body });
       const html = (t, h = {}) => r.writeHead(200, { 'content-type': 'text/html', ...h }).end(`<!doctype html><meta charset=utf-8>${t}`);
+      // The real demo page, as deploy.bat puts it on a server.
+      if (u.pathname.startsWith('/demo/')) {
+        const f = path.join(ROOT, 'site', u.pathname.slice(6));
+        const type = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }[f.split('.').pop()];
+        return fs.existsSync(f) ? r.writeHead(200, { 'content-type': type ?? 'text/plain' }).end(fs.readFileSync(f)) : r.writeHead(404).end();
+      }
       switch (u.pathname) {
         // A page that tries WebRTC by itself, to be shown in a frame.
         case '/rtc': return html(`<script>(${rtc})(window, ${Number(u.search.slice(1))}).catch(() => {}).then(() => (window.tried = 1))</script>`);

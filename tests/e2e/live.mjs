@@ -123,6 +123,13 @@ try {
       demo = await sign();
       return demo.title();
     });
+    if (demo) {
+      await check('the demo page finds every way out blocked', async () => {
+        await demo.waitForFunction(() => document.getElementById('sum').textContent, null, { timeout: 15_000 }).catch(() => {});
+        const lines = await demo.$$eval('#tries span', (all) => all.map((l) => l.textContent));
+        assert.deepEqual(lines, Array(6).fill('Blocked'), `it says: ${lines.join(', ')}`);
+      });
+    }
     if (demo && !quick) {
       await check('new keys: set 1 at first, set 3 after four minutes', async () => {
         const read = async () => {

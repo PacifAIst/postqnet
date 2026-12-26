@@ -28,34 +28,35 @@ const tries = {
       }
     }),
   webrtc: async () => {
-    if (!('RTCPeerConnection' in window)) return false;
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] });
     let found = false;
-    pc.onicecandidate = (e) => (found ||= !!e.candidate);
+    let pc;
     try {
+      // The extension has replaced this, and the replacement only throws.
+      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] });
+      pc.onicecandidate = (e) => (found ||= !!e.candidate);
       pc.createDataChannel('x');
       await pc.setLocalDescription();
       await wait(2500);
     } catch {}
-    pc.close();
+    pc?.close();
     return found;
   },
-  worker: () => navigator.serviceWorker?.register('demo.js').then(() => true, () => false) ?? false,
+  worker: async () => navigator.serviceWorker?.register('demo.js').then(() => true, () => false) ?? false,
 };
 
-// A cross is a closed lane: the attempt did not get through.
+// Blocked is the good end here, so it is the green one.
 const results = Object.entries(tries).map(async ([name, run]) => {
   const li = document.querySelector(`[data-try="${name}"]`);
   const out = li.querySelector('span');
   out.textContent = 'Trying…';
-  const got = await Promise.race([run(), wait(8000).then(() => null)]);
-  li.className = `lane ${got === null ? 'wait' : got ? 'open' : 'shut'}`;
+  const got = await Promise.race([run().catch(() => null), wait(8000).then(() => null)]);
+  li.className = `lane ${got === null ? 'wait' : got ? 'shut' : 'safe'}`;
   out.textContent = got === null ? 'No answer' : got ? 'Got out' : 'Blocked';
   return got;
 });
 Promise.all(results).then((all) => {
   document.getElementById('sum').textContent = all.every((got) => got === false)
-    ? 'Nothing got out.'
+    ? 'Nothing got out. That is how it should be.'
     : 'Something got out, or did not answer. Please tell the project which browser you use.';
 });
 
