@@ -22,9 +22,10 @@ cargo xtask brand
     Copies brand/ to the extension and to both websites.
 cargo xtask licenses
     Prints the libraries in our programs with their license texts.
-cargo xtask package --edge FILE --windows FOLDER [--out FOLDER]
+cargo xtask package --edge FILE --windows FOLDER --drill FILE [--out FOLDER]
     Puts together everything a release needs from finished builds: the server
-    kit, the Windows package and the website. See docs/BUILD.md.
+    kit, the Windows package, the website and the interception drill (FILE is
+    pqn-bench). See docs/BUILD.md.
 ";
 
 fn root() -> PathBuf {
@@ -351,7 +352,7 @@ fn release_build(p: &Path) -> Result<()> {
 
 fn package(args: Vec<String>) -> Result<()> {
     let get = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
-    let (Some(edge), Some(windows)) = (get("--edge"), get("--windows")) else { return Err(HELP.into()) };
+    let (Some(edge), Some(windows), Some(bench)) = (get("--edge"), get("--windows"), get("--drill")) else { return Err(HELP.into()) };
     let root = root();
     let out = get("--out").map_or(root.join("dist"), PathBuf::from).join("PostQNet");
     if out.exists() {
@@ -399,8 +400,24 @@ fn package(args: Vec<String>) -> Result<()> {
     zip_folder(&win, "PostQNet-Windows", &download.join("PostQNet-Windows.zip"))?;
     checksums(&download)?;
 
-    let start = root.join("deploy/START-HERE.md");
-    fs::copy(start, out.join("START-HERE.md"))?;
+    // The interception drill
+    let drill = out.join("drill");
+    copy_tree(&root.join("deploy/drill"), &drill)?;
+    release_build(Path::new(&bench))?;
+    fs::copy(&bench, drill.join("pqn-bench"))?;
+    legal(&drill)?;
+    crlf(&drill)?;
+
+    // The two guides, side by side here and in different folders there
+    fs::copy(root.join("deploy/START-HERE.md"), out.join("START-HERE.md"))?;
+    let testing = fs::read_to_string(root.join("docs/TESTING.md"))?;
+    let testing = testing
+        .replace("](../deploy/START-HERE.md", "](START-HERE.md")
+        .replace("](BUILD.md", "](https://github.com/PacifAIst/postqnet/blob/main/docs/BUILD.md");
+    if testing.contains("](../") {
+        return Err("docs/TESTING.md has a link that leads nowhere in the download".into());
+    }
+    fs::write(out.join("TESTING.md"), testing)?;
     println!("packaged in {}", out.display());
     Ok(())
 }

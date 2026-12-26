@@ -25,7 +25,7 @@ You need Windows 10 or 11 and Chrome or Edge 152 or newer.
 3. Open `chrome://extensions`, switch on **Developer mode**, choose **Load unpacked** and pick the folder that the installer shows.
 4. Open <https://postqnet.pages.dev> and click the blue sign.
 
-**Your own site:** any Linux VPS and a free Cloudflare account are enough. [START-HERE.md](deploy/START-HERE.md) has the three steps.
+**Your own site:** any Linux VPS, a free Cloudflare account and a Windows PC are enough. [START-HERE.md](deploy/START-HERE.md) has the three steps, all of them on the PC, and [TESTING.md](docs/TESTING.md) the checks after that.
 
 ## How it works
 

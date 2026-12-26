@@ -437,7 +437,7 @@ lemma keys_never_repeat [heuristic={state}]:
 
 #ifdef EXECUTABLE
 /* Checks that the model can run, apart from the other lemmas:
-     tamarin-prover -D=EXECUTABLE --stop-on-trace=BFS --prove='runs_*' formal/pqn1-epochs.spthy
+     tamarin-prover --derivcheck-timeout=300 -D=EXECUTABLE --stop-on-trace=BFS --prove='runs_*' formal/pqn1-epochs.spthy
    The restrictions below only remove traces (one site, one client, one edge
    session, each attempt answered once, only first attempts, an honest
    network, nothing revealed),

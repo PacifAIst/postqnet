@@ -61,7 +61,7 @@ while [ $# -gt 0 ]; do
   *) fail "unknown option $1" ;;
   esac
 done
-[ -n "$ORIGIN" ] || fail "--origin is missing"
+[ -n "$ORIGIN" ] || fail "--origin is missing" "you do not start this by hand: double-click deploy.bat on your Windows PC, and it runs this here"
 
 # --- the addresses that visitors will use
 is_public() { # leaves out private, shared, local and reserved ranges

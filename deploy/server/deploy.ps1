@@ -35,6 +35,7 @@ function Ask($question, $default) {
 }
 
 Say 'PostQNet: setting up the server on your VPS'
+Say 'This runs on your Windows PC and logs in to your VPS by itself. There is nothing to run on the VPS.'
 Say ''
 
 if (-not (Get-Command ssh.exe -ErrorAction SilentlyContinue) -or -not (Get-Command scp.exe -ErrorAction SilentlyContinue)) {
@@ -70,9 +71,10 @@ $opts = @('-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=10')
 & ssh.exe @opts -o BatchMode=yes $target 'true' 2>$null
 if ($LASTEXITCODE -ne 0) {
     Say "Installing this PC's key on the VPS. Type the VPS password when asked (only this once; nothing appears while you type)."
-    # PowerShell sends CRLF, so the other side takes the CR away. Single quotes
-    # only: Windows PowerShell 5.1 mangles double quotes in arguments.
-    Get-Content "$key.pub" | & ssh.exe @opts $target 'umask 077; mkdir -p ~/.ssh && tr -d ''\r'' >> ~/.ssh/authorized_keys'
+    # PowerShell sends CRLF, and on a PC set to UTF-8 three more bytes in front.
+    # The other side takes only the key itself, on a line of its own. Single
+    # quotes only: Windows PowerShell 5.1 mangles double quotes in arguments.
+    Get-Content "$key.pub" | & ssh.exe @opts $target 'umask 077; mkdir -p ~/.ssh && (echo; tr -d ''\r'' | grep -ao ''ssh-ed25519 .*'') >> ~/.ssh/authorized_keys'
     & ssh.exe @opts -o BatchMode=yes $target 'true' 2>$null
     if ($LASTEXITCODE -ne 0) { Fail "The login to $target does not work." "Check address, user and password, and that SSH (port 22) is open. Some VPS allow only keys: add the key in $key.pub in your provider's panel." }
 }

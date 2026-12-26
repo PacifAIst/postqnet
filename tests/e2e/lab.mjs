@@ -22,7 +22,20 @@ export const ORIGIN = 'postqnet.pages.dev';
 const EXTENSION = path.join(ROOT, 'extension');
 const ID = fs.readFileSync(path.join(EXTENSION, 'ID'), 'utf8').trim();
 export const BIN = process.env.PQN_BIN ?? path.join(ROOT, 'target/debug');
-const CHROME = process.env.CHROME ?? '/usr/bin/google-chrome';
+const CHROME = findChrome();
+
+/** Chrome for Testing: the one named in $CHROME, or the newest that docs/TESTING.md put into ~/chrome. */
+function findChrome() {
+  const home = path.join(os.homedir(), 'chrome/chrome');
+  const own = (fs.existsSync(home) ? fs.readdirSync(home) : [])
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+    .map((v) => path.join(home, v, 'chrome-linux64/chrome'))
+    .filter((f) => fs.existsSync(f));
+  const found = process.env.CHROME || own.at(-1) || '/usr/bin/google-chrome';
+  if (fs.existsSync(found)) return found;
+  console.error(`There is no Chrome at ${found}.\nInstall Chrome for Testing:  npx -y @puppeteer/browsers install chrome@stable --path ~/chrome\nThe tests find it there by themselves (then "unset CHROME"). For another place, set CHROME to the full path of the program.`);
+  process.exit(1);
+}
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

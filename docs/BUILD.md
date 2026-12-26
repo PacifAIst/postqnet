@@ -60,11 +60,10 @@ cargo deny check                                      # licenses and known flaws
 ```sh
 cargo build -p pqn-edge -p pqn-host -p pqn-bench      # pqn-bench plays the interceptor for E103
 cargo build -p pqn-bridge --features test-hooks
-cd tests/e2e && npm ci
-CHROME=/usr/bin/google-chrome-for-testing node run.mjs            # add part of a name to run one test
+cd tests/e2e && npm ci && node run.mjs                 # add part of a name to run one test
 ```
 
-Google Chrome itself no longer loads extensions from the command line, so use Chromium or Chrome for Testing: `npx playwright-core install chromium`.
+Google Chrome itself no longer loads extensions from the command line, so the tests need Chrome for Testing: `npx -y @puppeteer/browsers install chrome@stable --path ~/chrome`. They find it there. For another place, or for Chromium, set `CHROME` to the full path of the program. [TESTING.md](TESTING.md) goes through all of this from an empty computer.
 
 **Random input.** `cargo install cargo-fuzz`, then for example `cd fuzz && cargo +nightly fuzz run streams`. `fuzz/fuzz_targets` has one target for each thing that reads data from outside.
 
@@ -73,10 +72,11 @@ Google Chrome itself no longer loads extensions from the command line, so use Ch
 ## Release
 
 ```sh
-cargo xtask package --edge target/server/pqn-edge --windows target/x86_64-pc-windows-gnu/release
+cargo build --release -p pqn-bench
+cargo xtask package --edge target/server/pqn-edge --windows target/x86_64-pc-windows-gnu/release --drill target/release/pqn-bench
 ```
 
-This writes `dist/PostQNet`: the folder for the VPS, the folder for Windows, and the website with the Windows download. [START-HERE.md](../deploy/START-HERE.md) says what to do with it.
+This writes `dist/PostQNet`: the server kit, the folder for Windows, the website with the Windows download, the interception drill, and the two guides. [START-HERE.md](../deploy/START-HERE.md) says what to do with it.
 
 - Set `PQN_COMMIT` to the commit while building. The server then names it in its key file as the place of its source. If you run a changed server, point `repository` in `Cargo.toml` to your copy. Every copy has to show the [LICENSE](../LICENSE).
 - Version numbers are in `Cargo.toml` and `extension/manifest.json`. They have to be equal: the extension and the local program refuse to work with different ones.
@@ -95,7 +95,7 @@ This writes `dist/PostQNet`: the folder for the VPS, the folder for Windows, and
 | `crates/pqn-host`, `crates/pqn-bridge`, `crates/pqn-edge` | The three programs |
 | `extension` | The browser extension |
 | `website`, `site`, `brand` | Project page, demo site, and what they share |
-| `deploy` | Set-up for the VPS and for Windows |
+| `deploy` | Set-up for the VPS and for Windows, and the interception drill |
 | `formal` | A model of the key exchange for the Tamarin prover |
-| `benchmarks`, `tests/e2e`, `fuzz` | Measurements, browser tests, random input |
+| `benchmarks`, `tests/e2e`, `tests/windows`, `tests/vps`, `fuzz` | Measurements, browser tests, tests of the installers on Windows and of the server on a real system, random input |
 | `xtask` | Checks and packaging |

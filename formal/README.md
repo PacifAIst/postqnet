@@ -9,12 +9,12 @@ See LICENSE file in the repository root for full terms.
 Two theories for the [Tamarin prover](https://tamarin-prover.com) cover the key exchange of [PROTOCOL.md](../docs/PROTOCOL.md), section 6, and the chain of epochs of section 7.
 
 ```sh
-tamarin-prover --prove formal/pqn1.spthy
-tamarin-prover --prove formal/pqn1-epochs.spthy
-tamarin-prover -D=EXECUTABLE --stop-on-trace=BFS --prove='runs_*' formal/pqn1-epochs.spthy
+tamarin-prover --derivcheck-timeout=300 --prove formal/pqn1.spthy
+tamarin-prover --derivcheck-timeout=300 --prove formal/pqn1-epochs.spthy
+tamarin-prover --derivcheck-timeout=300 -D=EXECUTABLE --stop-on-trace=BFS --prove='runs_*' formal/pqn1-epochs.spthy
 ```
 
-They need Tamarin 1.10 and Maude 3.5, and prove every lemma without interaction: on one core of a 2.8 GHz Xeon, the first theory in about 14 minutes, the second in about 8. The third line checks, apart from the other lemmas, that the chain model can run (below). The files are UTF-8: where the system's locale is not, start with `export LC_ALL=C.UTF-8`.
+[TESTING.md](../docs/TESTING.md), part 3, says how to install Tamarin and Maude. Every lemma is proved without interaction, with Tamarin 1.10.0 and Maude 3.5 and also with Tamarin 1.12.0 and Maude 3.5.1: on one core of a 2.8 GHz Xeon, the first theory in about 14 minutes, the second in about 8. The third line checks, apart from the other lemmas, that the chain model can run (below). `--derivcheck-timeout=300` lets Tamarin finish its check that every message in the rules can be derived, which takes 10 to 20 seconds here; with the default limit of 5 seconds, it gives up and warns that a wellformedness check failed. The files are UTF-8: where the system's locale is not, start with `export LC_ALL=C.UTF-8`.
 
 ## One exchange in full: `pqn1.spthy`
 
