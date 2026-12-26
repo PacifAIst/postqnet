@@ -48,6 +48,9 @@ figcaption { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; margin-top: 0.7
 figcaption span::before { content: ""; display: inline-block; width: 1.4rem; height: 0.75rem; margin-right: 0.45rem; border: 1px solid #59636b; background: #fff; }
 figcaption .is-old::before { background: repeating-linear-gradient(115deg, #e08a00 0 0.2rem, transparent 0.2rem 0.4rem); }
 
+.shown { padding-bottom: 0; }
+.shown img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 0.45rem; }
+
 .refuses dl { margin: 1.8rem 0 0; border-top: 2px solid var(--line); }
 .refuses dl > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 2.5rem; padding: 1rem 0 0.9rem; border-bottom: 1px solid var(--line); }
 .refuses dt { font-weight: 700; }

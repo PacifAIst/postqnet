@@ -27,6 +27,10 @@ You need Windows 10 or 11 and Chrome or Edge 152 or newer.
 
 **Your own site:** any Linux VPS, a free Cloudflare account and a Windows PC are enough. [START-HERE.md](deploy/START-HERE.md) has the three steps, all of them on the PC, and [TESTING.md](docs/TESTING.md) the checks after that.
 
+The demo page then tries to get out of the tunnel in six ways, and each one has to be blocked. This is Chrome on Windows 10, with the server on a rented VPS:
+
+<p align="center"><img src="docs/images/demo.png" width="360" alt="The demo page after it came through the tunnel. All six attempts to reach something else are marked as blocked, and below them it says: Nothing got out."></p>
+
 ## How it works
 
 ```text
