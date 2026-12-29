@@ -11,6 +11,7 @@ See LICENSE file in the repository root for full terms.
 **Web pages through a post-quantum tunnel.** Click a `pqn://` address in Chrome or Edge, and the page comes straight from the site's own server, through a tunnel with keys that change about every two minutes. If the connection cannot be protected, the page does not open.
 
 - Demo: <https://postqnet.pages.dev>
+- Paper: [Beyond Hybrid TLS](https://arxiv.org/abs/2612.42945), arXiv:2612.42945
 - License: [Business Source License 1.1](LICENSE), free in production for up to 5 users
 - State: first version, experimental, not audited
 
